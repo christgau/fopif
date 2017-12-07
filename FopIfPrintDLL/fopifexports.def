@@ -1,0 +1,5 @@
+LIBRARY	"FopIfPrintDLL"
+EXPORTS
+	fopIfPrintFileA	@1
+	fopIfPrintFileW @2
+	fopIfSetImageBaseDir @3

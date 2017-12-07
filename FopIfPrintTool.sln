@@ -1,0 +1,26 @@
+﻿
+Microsoft Visual Studio Solution File, Format Version 11.00
+# Visual Studio 2010
+Project("{8BC9CEB8-8B4A-11D0-8D11-00A0C91BC942}") = "FopIfPrintTool", "FopIfPrintTool\FopIfPrintTool.vcxproj", "{EDF95016-2F65-4655-BDD7-8B1E0594D12C}"
+EndProject
+Project("{8BC9CEB8-8B4A-11D0-8D11-00A0C91BC942}") = "FopIfPrintDLL", "FopIfPrintDLL\FopIfPrintDLL.vcxproj", "{2F7312D5-8255-4CAD-9CF1-216D4F98AC4B}"
+EndProject
+Global
+	GlobalSection(SolutionConfigurationPlatforms) = preSolution
+		Debug|Win32 = Debug|Win32
+		Release|Win32 = Release|Win32
+	EndGlobalSection
+	GlobalSection(ProjectConfigurationPlatforms) = postSolution
+		{EDF95016-2F65-4655-BDD7-8B1E0594D12C}.Debug|Win32.ActiveCfg = Debug|Win32
+		{EDF95016-2F65-4655-BDD7-8B1E0594D12C}.Debug|Win32.Build.0 = Debug|Win32
+		{EDF95016-2F65-4655-BDD7-8B1E0594D12C}.Release|Win32.ActiveCfg = Release|Win32
+		{EDF95016-2F65-4655-BDD7-8B1E0594D12C}.Release|Win32.Build.0 = Release|Win32
+		{2F7312D5-8255-4CAD-9CF1-216D4F98AC4B}.Debug|Win32.ActiveCfg = Debug|Win32
+		{2F7312D5-8255-4CAD-9CF1-216D4F98AC4B}.Debug|Win32.Build.0 = Debug|Win32
+		{2F7312D5-8255-4CAD-9CF1-216D4F98AC4B}.Release|Win32.ActiveCfg = Release|Win32
+		{2F7312D5-8255-4CAD-9CF1-216D4F98AC4B}.Release|Win32.Build.0 = Release|Win32
+	EndGlobalSection
+	GlobalSection(SolutionProperties) = preSolution
+		HideSolutionNode = FALSE
+	EndGlobalSection
+EndGlobal
