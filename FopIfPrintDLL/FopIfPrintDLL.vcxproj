@@ -14,16 +14,19 @@
     <ProjectGuid>{2F7312D5-8255-4CAD-9CF1-216D4F98AC4B}</ProjectGuid>
     <RootNamespace>FopIfPrintDLL</RootNamespace>
     <Keyword>Win32Proj</Keyword>
+    <WindowsTargetPlatformVersion>10.0</WindowsTargetPlatformVersion>
   </PropertyGroup>
   <Import Project="$(VCTargetsPath)\Microsoft.Cpp.Default.props" />
   <PropertyGroup Condition="'$(Configuration)|$(Platform)'=='Release|Win32'" Label="Configuration">
     <ConfigurationType>DynamicLibrary</ConfigurationType>
     <CharacterSet>Unicode</CharacterSet>
     <WholeProgramOptimization>true</WholeProgramOptimization>
+    <PlatformToolset>v143</PlatformToolset>
   </PropertyGroup>
   <PropertyGroup Condition="'$(Configuration)|$(Platform)'=='Debug|Win32'" Label="Configuration">
     <ConfigurationType>DynamicLibrary</ConfigurationType>
     <CharacterSet>Unicode</CharacterSet>
+    <PlatformToolset>v143</PlatformToolset>
   </PropertyGroup>
   <Import Project="$(VCTargetsPath)\Microsoft.Cpp.props" />
   <ImportGroup Label="ExtensionSettings">
@@ -50,20 +53,23 @@
     <CodeAnalysisRules Condition="'$(Configuration)|$(Platform)'=='Release|Win32'" />
     <CodeAnalysisRuleAssemblies Condition="'$(Configuration)|$(Platform)'=='Release|Win32'" />
   </PropertyGroup>
+  <PropertyGroup Condition="'$(Configuration)|$(Platform)'=='Debug|Win32'">
+    <IncludePath>$(ProjectDir);$(SolutionDir)FopIfPrintTool;$(IncludePath)</IncludePath>
+  </PropertyGroup>
   <ItemDefinitionGroup Condition="'$(Configuration)|$(Platform)'=='Debug|Win32'">
     <ClCompile>
       <Optimization>Disabled</Optimization>
-      <AdditionalIncludeDirectories>G:\Libraries\xerces\3.1.1\vs2010\include;G:\Libraries\FreeImage\3.15.4\Wrapper\FreeImagePlus\dist;G:\Libraries\FreeImage\3.15.4\Dist\;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
-      <PreprocessorDefinitions>WIN32;_DEBUG;_WINDOWS;_USRDLL;FOPIFPRINTDLL_EXPORTS;XERCES_STATIC_LIBRARY;%(PreprocessorDefinitions)</PreprocessorDefinitions>
-      <MinimalRebuild>true</MinimalRebuild>
+      <AdditionalIncludeDirectories>G:\Libraries\FreeImage\3.15.4\Wrapper\FreeImagePlus\dist;G:\Libraries\FreeImage\3.15.4\Dist\;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
+      <PreprocessorDefinitions>WIN32;_DEBUG;_WINDOWS;_USRDLL;FOPIFPRINTDLL_EXPORTS%(PreprocessorDefinitions)</PreprocessorDefinitions>
       <BasicRuntimeChecks>EnableFastChecks</BasicRuntimeChecks>
       <RuntimeLibrary>MultiThreadedDebugDLL</RuntimeLibrary>
       <PrecompiledHeader>Use</PrecompiledHeader>
       <WarningLevel>Level3</WarningLevel>
       <DebugInformationFormat>EditAndContinue</DebugInformationFormat>
+      <LanguageStandard>stdcpp20</LanguageStandard>
     </ClCompile>
     <Link>
-      <AdditionalDependencies>G:\Libraries\FreeImage\3.15.4\Wrapper\FreeImagePlus\dist\FreeImagePlus.lib;G:\Libraries\FreeImage\3.15.4\Dist\FreeImage.lib;G:\Libraries\xerces\3.1.1\vs2010\lib\xerces-c_3.lib;%(AdditionalDependencies)</AdditionalDependencies>
+      <AdditionalDependencies>G:\Libraries\FreeImage\3.15.4\Wrapper\FreeImagePlus\dist\FreeImagePlus.lib;G:\Libraries\FreeImage\3.15.4\Dist\FreeImage.lib;%(AdditionalDependencies)</AdditionalDependencies>
       <IgnoreSpecificDefaultLibraries>libcmtd.lib;libcmt.lib;%(IgnoreSpecificDefaultLibraries)</IgnoreSpecificDefaultLibraries>
       <ModuleDefinitionFile>fopifexports.def</ModuleDefinitionFile>
       <GenerateDebugInformation>true</GenerateDebugInformation>
@@ -123,9 +129,6 @@
     <ClInclude Include="..\FopIfPrintTool\FopIfPageCountSAXHandler.h" />
     <ClInclude Include="..\FopIfPrintTool\FopIfParseErrorHandler.h" />
     <ClInclude Include="FopIfPrintDLL.h" />
-    <ClInclude Include="..\FopIfPrintTool\FopIfPrintTool.h" />
-    <ClInclude Include="..\FopIfPrintTool\FopIfPrintToolDoc.h" />
-    <ClInclude Include="..\FopIfPrintTool\FopIfPrintToolView.h" />
     <ClInclude Include="..\FopIfPrintTool\FopIfRenderer.h" />
     <ClInclude Include="..\FopIfPrintTool\FopIfRenderSAXHandler.h" />
     <ClInclude Include="stdafx.h" />

@@ -73,15 +73,6 @@
     <ClInclude Include="FopIfPrintDLL.h">
       <Filter>Headerdateien</Filter>
     </ClInclude>
-    <ClInclude Include="..\FopIfPrintTool\FopIfPrintTool.h">
-      <Filter>Headerdateien</Filter>
-    </ClInclude>
-    <ClInclude Include="..\FopIfPrintTool\FopIfPrintToolDoc.h">
-      <Filter>Headerdateien</Filter>
-    </ClInclude>
-    <ClInclude Include="..\FopIfPrintTool\FopIfPrintToolView.h">
-      <Filter>Headerdateien</Filter>
-    </ClInclude>
     <ClInclude Include="..\FopIfPrintTool\FopIfRenderer.h">
       <Filter>Headerdateien</Filter>
     </ClInclude>
