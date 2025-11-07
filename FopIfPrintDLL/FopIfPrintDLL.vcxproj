@@ -75,6 +75,7 @@
       <GenerateDebugInformation>true</GenerateDebugInformation>
       <SubSystem>Windows</SubSystem>
       <TargetMachine>MachineX86</TargetMachine>
+      <DelayLoadDLLs>msxml6.dll</DelayLoadDLLs>
     </Link>
   </ItemDefinitionGroup>
   <ItemDefinitionGroup Condition="'$(Configuration)|$(Platform)'=='Release|Win32'">
@@ -122,12 +123,14 @@
     <None Include="fopifexports.def" />
   </ItemGroup>
   <ItemGroup>
+    <ClInclude Include="..\FopIfPrintTool\FopIfBorderTools.h" />
     <ClInclude Include="..\FopIfPrintTool\FopIfCommon.h" />
     <ClInclude Include="..\FopIfPrintTool\FopIfFontfaceMapper.h" />
     <ClInclude Include="..\FopIfPrintTool\FopIfGuiErrorHandler.h" />
     <ClInclude Include="..\FopIfPrintTool\FopIfImageRenderer.h" />
     <ClInclude Include="..\FopIfPrintTool\FopIfPageCountSAXHandler.h" />
     <ClInclude Include="..\FopIfPrintTool\FopIfParseErrorHandler.h" />
+    <ClInclude Include="..\FopIfPrintTool\WebColors.h" />
     <ClInclude Include="FopIfPrintDLL.h" />
     <ClInclude Include="..\FopIfPrintTool\FopIfRenderer.h" />
     <ClInclude Include="..\FopIfPrintTool\FopIfRenderSAXHandler.h" />

@@ -2,59 +2,39 @@
 #include "FopIfPageCountSAXHandler.h"
 #include "FopIfCommon.h"
 
-using xercesc::Attributes;
-using xercesc::XMLString;
+#include <string_view>
 
-FopIfPageCountSAXHandler::FopIfPageCountSAXHandler(void)
+HRESULT FopIfPageCountSAXHandler::startElement(
+	const wchar_t __RPC_FAR* pwchNamespaceUri, int cchNamespaceUri,
+	const wchar_t __RPC_FAR* pwchLocalName, int cchLocalName,
+	const wchar_t __RPC_FAR* pwchRawName, int cchRawName,
+	ISAXAttributes __RPC_FAR* pAttributes)
 {
-	this->pageCount = 0;
-}
+	std::wstring_view namespaceUri = std::wstring_view(pwchNamespaceUri, cchNamespaceUri);
+	std::wstring_view name = std::wstring_view(pwchLocalName, cchLocalName);
 
-FopIfPageCountSAXHandler::~FopIfPageCountSAXHandler(void)
-{
-
-}
-
-
-void FopIfPageCountSAXHandler::startElement(const XMLCh* const uri, 
-	const XMLCh* const localname, const XMLCh* const qname, 
-	const Attributes& attrs)
-{
-	char* name = XMLString::transcode(localname);
-	char* ns_uri = XMLString::transcode(uri);
-
-	if (strcmp(ns_uri, FOP_IF_NAMESPACE_URI) == 0) 
-		if (strcmp(name, FOP_IF_ELEMENT_PAGE) == 0) {
-			
+	if (namespaceUri == FOP_IF_NAMESPACE_URI) {
+		if (name == FOP_IF_ELEMENT_PAGE) {
 			POINT pageSize;
 
-			pageSize.x = XMLString::parseInt(attrs.getValue(_T(FOP_SIZE_ATTR_WIDTH)));
-			pageSize.y = XMLString::parseInt(attrs.getValue(_T(FOP_SIZE_ATTR_HEIGHT)));
+			wchar_t buffer[16] = { 0 };
+			int bufsize = sizeof(buffer);
 
-			pageSize.x = (int) (pageSize.x / MILLIPOINT_TO_HUNDRED_MM);
-			pageSize.y = (int) (pageSize.y / MILLIPOINT_TO_HUNDRED_MM);
+			pAttributes->getValueFromName(pwchNamespaceUri, cchNamespaceUri,
+				FOP_SIZE_ATTR_WIDTH.data(), FOP_SIZE_ATTR_WIDTH.size(),
+				reinterpret_cast<const wchar_t**>(&buffer), &bufsize);
+			pageSize.x = wcstol(buffer, NULL, 10) / MILLIPOINT_TO_HUNDRED_MM;
+
+			memset(buffer, 0, sizeof(buffer));
+			int bufsize = sizeof(buffer);
+			pAttributes->getValueFromName(pwchNamespaceUri, cchNamespaceUri,
+				FOP_SIZE_ATTR_HEIGHT.data(), FOP_SIZE_ATTR_HEIGHT.size(),
+				reinterpret_cast<const wchar_t**>(&buffer), &bufsize);
+			pageSize.y = wcstol(buffer, NULL, 10) / MILLIPOINT_TO_HUNDRED_MM;
 
 			pageSizes.push_back(pageSize);
-
-			this->pageCount++;
-		} else if (strcmp(name, FOP_IF_ELEMENT_DOCUMENT) == 0) {
-			pageCount = 0;
-			pageSizes.clear();
 		}
+	}
 
-	XMLString::release(&name);
-	XMLString::release(&ns_uri);
-}
-
-POINT FopIfPageCountSAXHandler::getPageSize(int pageNumber)
-{
-	POINT retval = { 0, 0 };
-
-	pageNumber--;
-
-	size_t index = (size_t) pageNumber;
-	if (index >= 0 && index < pageSizes.size())
-		retval = pageSizes.at(index);
-
-	return retval;
+	return S_OK;
 }

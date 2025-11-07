@@ -1,35 +1,36 @@
 #pragma once
 
-#include <vector>
 #include <windows.h>
+#include <vector>
+#include <stdexcept>
 
-#include <xercesc/sax2/Attributes.hpp>
-#include <xercesc/util/XMLString.hpp>
-#include <xercesc/sax2/DefaultHandler.hpp>
+#include <MsXml6.h>
 
-using xercesc::Attributes;
-using xercesc::DefaultHandler;
-using xercesc::XMLString;
-
-class FopIfPageCountSAXHandler : public DefaultHandler
+class FopIfPageCountSAXHandler : public ISAXContentHandler
 {
 public:
-	FopIfPageCountSAXHandler(void);
-	~FopIfPageCountSAXHandler(void);
-
 	/* returns the number pages found wihthin the IF document */
-	int getPageCount() { return pageCount; };
+	int getPageCount() {
+		return pageSizes.size();
+	};
 
 	/* return the dimensions of the page in 0.01 Millimeters */
-	POINT getPageSize(int pageNumber);
+	POINT getPageSize(size_t pageNumber) {
+		if (pageNumber < pageSizes.size()) {
+			return pageSizes[pageNumber];
+		}
+
+		throw std::invalid_argument("Page number out of range");
+	};
 
 	/* SAX handler */
-	void startElement(const XMLCh* const uri, const XMLCh* const localname,
-        const XMLCh* const qname, const Attributes& attrs);
+	HRESULT startElement(
+		const wchar_t __RPC_FAR* pwchNamespaceUri, int cchNamespaceUri,
+		const wchar_t __RPC_FAR* pwchLocalName, int cchLocalName,
+		const wchar_t __RPC_FAR* pwchRawName, int cchRawName,
+		ISAXAttributes __RPC_FAR* pAttributes);
 
 private:
-	int pageCount; 
-
 	std::vector<POINT> pageSizes;
 
 };
