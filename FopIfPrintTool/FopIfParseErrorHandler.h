@@ -1,21 +1,45 @@
 #pragma once
 
-#include <xercesc/sax2/DefaultHandler.hpp>
-#include <xercesc/sax/SAXParseException.hpp>
+#include <Windows.h>
+#include <MsXml6.h>
 
-//using xercesc::DefaultHandler;
-using xercesc::ErrorHandler;
-using xercesc::SAXParseException;	
-
-class FopIfParseErrorHandler : public xercesc::ErrorHandler
+class FopIfParseErrorHandler : public ISAXErrorHandler
 {
 public:
-	void fatalError(const SAXParseException& e);
+	HRESULT fatalError(ISAXLocator __RPC_FAR* pLocator, const wchar_t* pwchErrorMessage, HRESULT errCode)
+	{
+		presentError(pwchErrorMessage, errCode);
+	}
 
-	void warning(const SAXParseException& e) {};
-	void error(const SAXParseException& e) {};
+	HRESULT ignoreableWarning(ISAXLocator __RPC_FAR* pLocator, const wchar_t* pwchErrorMessage, HRESULT errCode)
+	{
+#ifndef _DEBUG
+		OutputDebugStringW(pwchErrorMessage);
+#endif
+	};
+
+	HRESULT error(ISAXLocator __RPC_FAR* pLocator, const wchar_t* pwchErrorMessage, HRESULT errCode)
+	{
+		presentError(pwchErrorMessage, errCode);
+	}
+
 	void resetErrors(void) {};
 
+	long __stdcall QueryInterface(const struct _GUID&, void**)
+	{
+		return 0;
+	}
+
+	unsigned long __stdcall AddRef()
+	{
+		return 0;
+	}
+
+	unsigned long __stdcall Release()
+	{
+		return 0;
+	}
+
 protected:
-	virtual void presentError(const char* msg, int line) {};
+	virtual void presentError(const wchar_t* pwchErrorMessage, HRESULT errCode) {};
 };
