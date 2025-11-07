@@ -3,15 +3,12 @@
 #include "stdafx.h"
 #include "FopIfPrintDLL.h"
 
+#include "FopIfCommon.h"
 #include "FopIfRenderer.h"
 #include "FopIfRenderSAXHandler.h"
 
 #include <xercesc/util/PlatformUtils.hpp>
 #include <xercesc/util/XMLString.hpp>
-
-#ifdef _MANAGED
-#pragma managed(push, off)
-#endif
 
 using namespace xercesc;
 
@@ -46,10 +43,6 @@ BOOL APIENTRY DllMain(HMODULE hModule, DWORD ul_reason_for_call, LPVOID lpReserv
 
     return TRUE;
 }
-
-#ifdef _MANAGED
-#pragma managed(pop)
-#endif
 
 /*******************************************************************/
 /* export function implementation */
@@ -90,18 +83,13 @@ int FOPIFPRINTDLL_API fopIfPrintFileA(LPCSTR lpFileName, HDC hdc)
 int FOPIFPRINTDLL_API fopIfPrintFileW(LPWSTR lpFileName, HDC hdc)
 {
 	bool retval;
-	FopIfRenderer* renderer;
+	FopIfRenderer renderer;
 	int count;
 
-	renderer = new FopIfRenderer();
-
-	//renderer->setErrorHandler(...);
-	renderer->setImageBasePath(imgBaseFilePath);
-	renderer->setFileSource(lpFileName);
-	retval = renderer->renderPage(FopIfRenderSAXHandler::ALLPAGES, hdc);
-	count = renderer->getPageCount();
-
-	delete renderer;
+	renderer.setImageBasePath(imgBaseFilePath);
+	renderer.setFileSource(lpFileName);
+	retval = renderer.renderPage(FopIfRenderSAXHandler::ALLPAGES, hdc);
+	count = renderer.getPageCount();
 
 	return (retval ? count : -1);
 }

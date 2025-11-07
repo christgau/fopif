@@ -1,30 +1,16 @@
-#include "StdAfx.h"
+#include "stdafx.h"
 
 #include <algorithm>
 #include <string>
-#include <xercesc/util/XMLString.hpp>
 
 #include "FopIfFontfaceMapper.h"
 
-using xercesc::XMLString;
-
-FopIfFontfaceMapper::FopIfFontfaceMapper(void)
+std::string FopIfFontfaceMapper::getFontfaceAlias(const std::string faceName)
 {
-	setDefaultMappings();
-}
-
-FopIfFontfaceMapper::~FopIfFontfaceMapper(void)
-{
-
-}
-
-
-string FopIfFontfaceMapper::getFontfaceAlias(const string faceName)
-{
-	string face(faceName);
+	std::string face(faceName);
 
 	std::transform(face.begin(), face.end(), face.begin(), ::tolower);
-	map<string, string>::iterator item = faceMap.find(face);
+	std::map<std::string, std::string>::iterator item = faceMap.find(face);
 
 	if (item == faceMap.end())
 		return faceName;
@@ -33,29 +19,14 @@ string FopIfFontfaceMapper::getFontfaceAlias(const string faceName)
 }
 
 
-string FopIfFontfaceMapper::getFontfaceAlias(const XMLCh *const faceName)
+std::string FopIfFontfaceMapper::getFontfaceAlias(const XMLCh *const faceName)
 {
-	char* buffer = XMLString::transcode(faceName);
+	char* buffer = xercesc::XMLString::transcode(faceName);
 	
-	string str(buffer);
-	string retval = getFontfaceAlias(buffer);
+	std::string str(buffer);
+	std::string retval = getFontfaceAlias(buffer);
 
-	XMLString::release(&buffer);
+	xercesc::XMLString::release(&buffer);
 
 	return retval;
-}
-
-
-void FopIfFontfaceMapper::setDefaultMappings()
-{
-	faceMap["monospace"] = "Courier New";
-	faceMap["courier"] = "Courier New";
-	faceMap["fixed"] = "Courier New";
-	faceMap["sans-serif"] = "Arial";
-	faceMap["helvetica"] = "Arial";
-	faceMap["serif"] = "Times New Roman";
-	faceMap["times"] = "Times New Roman";
-	faceMap["times roman"] = "Times New Roman";
-	faceMap["roman"] = "Times New Roman";
-//	faceMap["symbol"] = "Symbol";
 }

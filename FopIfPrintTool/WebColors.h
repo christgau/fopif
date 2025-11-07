@@ -1,7 +1,7 @@
-#ifndef WEBCOLORS_H
-#define WEBCOLORS_H
+#pragma once
 
 #include <stdint.h>
+#include "stdafx.h"
 
 #define NUM_WEB_COLORS  148
 

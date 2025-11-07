@@ -14,8 +14,8 @@
 
 #define DEFAULT_FONT_FACE "Helvetica"
 
-#define NO_WORD_SPACING 0.0
-#define NO_LETTER_SPACING 0.0
+constexpr double NO_WORD_SPACING = 0.0;
+constexpr double NO_LETTER_SPACING = 0.0;
 
 using xercesc::XMLString;
 using xercesc::XMLBuffer;
@@ -51,8 +51,6 @@ FopIfRenderSAXHandler::FopIfRenderSAXHandler(void)
 
 	currentFont = NULL;
 	imgBasePath = NULL;
-
-	//setImageBasePath(L"g:\\Projects\\Sports\\Rowing\\Aquarius\\Version3\\Bin\\Reporting\\");
 }
 
 FopIfRenderSAXHandler::~FopIfRenderSAXHandler(void)
@@ -369,7 +367,7 @@ void FopIfRenderSAXHandler::processFontStart(const Attributes &attrs)
 	/* set font family (face name) */
 	if (attrs.getIndex(_T(FOP_FONT_ATTR_FAMILY), index)) 
 	{
-		string mappedfamily = fontMapper.getFontfaceAlias(attrs.getValue(index));
+		std::string mappedfamily = fontMapper.getFontfaceAlias(attrs.getValue(index));
 		mbstowcs_s(NULL, newFontSpec.lfFaceName, 32, mappedfamily.c_str(), _TRUNCATE);
 	}
 

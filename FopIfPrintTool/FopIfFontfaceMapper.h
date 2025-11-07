@@ -4,10 +4,7 @@
 #include <string>
 #include <xercesc/util/XMLString.hpp>
 
-using std::string;
-using std::map;
-
-/* a mapper that tries to convert the font face name from 
+/* A mapper that tries to convert the font face name from 
  * the IF to a face name that is present on Windows. If 
  * such a conversion is not possible the original face name 
  * will be returned hoping that the Windows Font Mapper
@@ -15,17 +12,20 @@ using std::map;
 class FopIfFontfaceMapper
 {
 public:
-	FopIfFontfaceMapper(void);
-	~FopIfFontfaceMapper(void);
-
 	/* return an alias  */
-	string getFontfaceAlias(const string faceName);
-	string getFontfaceAlias(const XMLCh *const faceName);
+	std::string getFontfaceAlias(const std::string faceName);
+	std::string getFontfaceAlias(const XMLCh *const faceName);
 
 private:
-	/* fill the face map with default values (e.g. Helvetica -> Arial) */
-	void setDefaultMappings();
-
-	/* face map table */
-	map<string, string> faceMap;
+	std::map<std::string, std::string> faceMap = {
+		{"monospace", "Courier New"},
+		{"courier", "Courier New"},
+		{"fixed", "Courier New"},
+		{"sans-serif", "Arial"},
+		{"helvetica", "Arial"},
+		{"serif", "Times New Roman"},
+		{"times", "Times New Roman"},
+		{"times roman", "Times New Roman"},
+		{"roman", "Times New Roman"}
+	};
 };
