@@ -7,11 +7,6 @@
 #include "FopIfRenderer.h"
 #include "FopIfRenderSAXHandler.h"
 
-#include <xercesc/util/PlatformUtils.hpp>
-#include <xercesc/util/XMLString.hpp>
-
-using namespace xercesc;
-
 static LPWSTR imgBaseFilePath = NULL;
 
 /* entry point */
@@ -21,14 +16,6 @@ BOOL APIENTRY DllMain(HMODULE hModule, DWORD ul_reason_for_call, LPVOID lpReserv
 	{
 		case DLL_PROCESS_ATTACH:
 		case DLL_THREAD_ATTACH:
-			try {
-				XMLPlatformUtils::Initialize();
-			} catch (const XMLException& toCatch) {
-				char* message = XMLString::transcode(toCatch.getMessage());
-				MessageBoxA(NULL, message, "Xerxes Fatal Error", MB_ICONWARNING | MB_OK | MB_TOPMOST);
-				XMLString::release(&message);
-				return false;
-			}
 			break;
 		case DLL_PROCESS_DETACH:
 			if (imgBaseFilePath) {
@@ -37,7 +24,6 @@ BOOL APIENTRY DllMain(HMODULE hModule, DWORD ul_reason_for_call, LPVOID lpReserv
 			}
 			/* intended fall through (!) */
 		case DLL_THREAD_DETACH:		
-			XMLPlatformUtils::Terminate();
 			break;
 	}
 
