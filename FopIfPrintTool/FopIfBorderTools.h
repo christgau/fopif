@@ -1,15 +1,9 @@
-#ifndef FOPIFBORDERTOOLS_H
-#define FOPIFBORDERTOOLS_H
+#pragma once
 
 #include <windows.h>
-#include <xercesc/util/XMLString.hpp>
+#include <string>
 
-using xercesc::XMLString;
-
-/* fop_if namespace */
-namespace fop_if {
-
-	/* type definitions */
+namespace fopif {
 
 	/** enumeration for the FOP-IF line styles */
 	typedef enum { LT_NONE, LT_SOLID, LT_DOTTED, LT_DASHED, LT_DOUBLE, LT_GROOVE, LT_RIDGE } lineStyle_t;
@@ -35,19 +29,15 @@ namespace fop_if {
 		borderCollapse_t collapse;
 	} borderProps_t;
 
-
 	/* converstion functions */
 
 	/** convert a atring to line style (case-insensitive) */
-	bool stringToLineStyle(const XMLCh* const styleStr, lineStyle_t& style);
+	lineStyle_t stringToLineStyle(const std::wstring styleStr);
 
 	/** convert a string into a border line specification */
-	bool stringToBorderProps(const XMLCh* const styleStr, borderProps_t& props);
+	borderProps_t stringToBorderProps(const std::wstring styleStr);
 
 	/** convert color spec like #24fe2a to a COLORREF value needed by WinAPI */
-	bool colorStringToColorRef(const XMLCh *const chars, COLORREF& color);
+	COLORREF colorStringToColorRef(const std::wstring chars);
 
-
-} /* namespace fop_if */
-
-#endif /* FOPIFBORDERTOOLS_H */
+} /* namespace fopif */

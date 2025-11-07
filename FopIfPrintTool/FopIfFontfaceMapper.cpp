@@ -5,28 +5,15 @@
 
 #include "FopIfFontfaceMapper.h"
 
-std::string FopIfFontfaceMapper::getFontfaceAlias(const std::string faceName)
+std::wstring FopIfFontfaceMapper::getFontfaceAlias(const std::wstring faceName)
 {
-	std::string face(faceName);
+	std::wstring face(faceName);
 
-	std::transform(face.begin(), face.end(), face.begin(), ::tolower);
-	std::map<std::string, std::string>::iterator item = faceMap.find(face);
+	std::transform(face.begin(), face.end(), face.begin(), std::tolower);
+	std::map<std::wstring, std::wstring>::iterator item = faceMap.find(face);
 
 	if (item == faceMap.end())
 		return faceName;
 	else
 		return item->second;
-}
-
-
-std::string FopIfFontfaceMapper::getFontfaceAlias(const XMLCh *const faceName)
-{
-	char* buffer = xercesc::XMLString::transcode(faceName);
-	
-	std::string str(buffer);
-	std::string retval = getFontfaceAlias(buffer);
-
-	xercesc::XMLString::release(&buffer);
-
-	return retval;
 }

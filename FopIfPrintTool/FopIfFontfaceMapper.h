@@ -2,7 +2,6 @@
 
 #include <map>
 #include <string>
-#include <xercesc/util/XMLString.hpp>
 
 /* A mapper that tries to convert the font face name from 
  * the IF to a face name that is present on Windows. If 
@@ -11,21 +10,20 @@
  * will to its task well. */
 class FopIfFontfaceMapper
 {
-public:
-	/* return an alias  */
-	std::string getFontfaceAlias(const std::string faceName);
-	std::string getFontfaceAlias(const XMLCh *const faceName);
+	public:
+		/* return an alias  */
+		std::wstring getFontfaceAlias(const std::wstring faceName);
 
-private:
-	std::map<std::string, std::string> faceMap = {
-		{"monospace", "Courier New"},
-		{"courier", "Courier New"},
-		{"fixed", "Courier New"},
-		{"sans-serif", "Arial"},
-		{"helvetica", "Arial"},
-		{"serif", "Times New Roman"},
-		{"times", "Times New Roman"},
-		{"times roman", "Times New Roman"},
-		{"roman", "Times New Roman"}
-	};
+	private:
+		std::map<std::wstring, std::wstring> faceMap = {
+			{_T("monospace"), _T("Courier New")},
+			{_T("courier"), _T("Courier New")},
+			{_T("fixed"), _T("Courier New")},
+			{_T("sans-serif"), _T("Arial")},
+			{_T("helvetica"), _T("Arial")},
+			{_T("serif"), _T("Times New Roman")},
+			{_T("times"), _T("Times New Roman")},
+			{_T("times roman"), _T("Times New Roman")},
+			{_T("roman"), _T("Times New Roman")}
+		};
 };
