@@ -8,16 +8,17 @@
 #include <ranges>
 #include <string_view>
 #include <stdexcept>
+#include <cwctype>
 
-constexpr std::wstring_view FOP_RULE_STYLE_SOLID = "solid";
-constexpr std::wstring_view FOP_RULE_STYLE_DOTTED = "dotted";
-constexpr std::wstring_view FOP_RULE_STYLE_DASHED = "dashed";
-constexpr std::wstring_view FOP_RULE_STYLE_DOUBLE = "double";
-constexpr std::wstring_view FOP_RULE_STYLE_GROOVE = "groove";
-constexpr std::wstring_view FOP_RULE_STYLE_RIDGE = "ridge";
+constexpr std::wstring_view FOP_RULE_STYLE_SOLID = _T("solid");
+constexpr std::wstring_view FOP_RULE_STYLE_DOTTED = _T("dotted");
+constexpr std::wstring_view FOP_RULE_STYLE_DASHED = _T("dashed");
+constexpr std::wstring_view FOP_RULE_STYLE_DOUBLE = _T("double");
+constexpr std::wstring_view FOP_RULE_STYLE_GROOVE = _T("groove");
+constexpr std::wstring_view FOP_RULE_STYLE_RIDGE = _T("ridge");
 
-constexpr std::wstring_view FOP_COLLAPSE_INNER = "collapse-inner";
-constexpr std::wstring_view FOP_COLLAPSE_OUTER = "collapse-outer";
+constexpr std::wstring_view FOP_COLLAPSE_INNER = _T("collapse-inner");
+constexpr std::wstring_view FOP_COLLAPSE_OUTER = _T("collapse-outer");
 
 namespace fopif {
 
@@ -50,20 +51,20 @@ namespace fopif {
 	/** convert color spec like #24fe2a to a COLORREF value needed by WinAPI */
 	COLORREF colorStringToColorRef(const std::wstring s)
 	{
-		std::wstring spec = s;
-		std::transform(s.begin(), s.end(), s.begin(), std::tolower);
-
 		if (s.starts_with(FOP_HEX_COLOR_PREFIX) && s.length() == 7) {
 			BYTE r = std::stol(s.substr(1, 2), nullptr, 16);
 			BYTE g = std::stol(s.substr(3, 2), nullptr, 16);
 			BYTE b = std::stol(s.substr(5, 2), nullptr, 16);
 
 			return RGB(r, g, b);
-		}
-		else {
-			const auto color = web_colors.find(s);
+		} else {
+			std::wstring ls = s;
+			std::transform(ls.begin(), ls.end(), ls.begin(),
+				[](auto c) { return std::towlower(c); });
+
+			const auto color = web_colors.find(ls);
 			if (color != web_colors.end()) {
-				return fopif::web_colors.find(s)->second;
+				return color->second;
 			}
 		}
 
@@ -80,14 +81,14 @@ namespace fopif {
 		std::transform(s.begin(), s.end(), s.begin(), std::tolower);
 
 		/* remove brackets and whitespace */
-		s.erase(std::remove(s.begin(), s.end(), [](auto x) { return x == '(' || x == ')' || std::isspace(x); }), s.end());
+		s.erase(std::remove_if(s.begin(), s.end(), [](auto x) {
+			return x == _T('(') || x == _T(')') || std::iswspace(x); }), s.end());
 
 		/* split string into tokens */
 		int i = 0;
-		for (const auto token : std::views::split(s, ","))
+		for (const auto token : std::views::split(s, std::wstring_view(_T(","))))
 		{
-			std::wstring_view v(token);
-			std::wstring param{v};
+			std::wstring param(token.begin(), token.end());
 
 			if (i == 0) {
 				retval.style = stringToLineStyle(param);

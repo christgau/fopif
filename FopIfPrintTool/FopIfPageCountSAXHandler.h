@@ -24,7 +24,7 @@ public:
 	};
 
 	/* SAX handler */
-	HRESULT startElement(
+	HRESULT __stdcall startElement(
 		const wchar_t __RPC_FAR* pwchNamespaceUri, int cchNamespaceUri,
 		const wchar_t __RPC_FAR* pwchLocalName, int cchLocalName,
 		const wchar_t __RPC_FAR* pwchRawName, int cchRawName,

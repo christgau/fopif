@@ -26,7 +26,7 @@ HRESULT FopIfPageCountSAXHandler::startElement(
 			pageSize.x = wcstol(buffer, NULL, 10) / MILLIPOINT_TO_HUNDRED_MM;
 
 			memset(buffer, 0, sizeof(buffer));
-			int bufsize = sizeof(buffer);
+			bufsize = sizeof(buffer);
 			pAttributes->getValueFromName(pwchNamespaceUri, cchNamespaceUri,
 				FOP_SIZE_ATTR_HEIGHT.data(), FOP_SIZE_ATTR_HEIGHT.size(),
 				reinterpret_cast<const wchar_t**>(&buffer), &bufsize);

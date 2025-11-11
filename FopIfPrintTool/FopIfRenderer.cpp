@@ -1,96 +1,91 @@
 #include "StdAfx.h"
 #include "FopIfRenderer.h"
 
-#include <xercesc/sax2/XMLReaderFactory.hpp>
-
-using xercesc::XMLException;
-using xercesc::XMLReaderFactory;
-using xercesc::XMLUni;
+#include <stdexcept>
 
 FopIfRenderer::FopIfRenderer(void)
+	:
+	parser(nullptr)
 {
-	this->xml_buffer = NULL;
-	this->inputSource = NULL;
-
-	this->parser = XMLReaderFactory::createXMLReader();
-
-	this->pageCountHandler = new FopIfPageCountSAXHandler();
-	this->renderHandler = new FopIfRenderSAXHandler();	
+	VariantInit(&this->input);
+	HRESULT hr = CoCreateInstance(
+		__uuidof(SAXXMLReader60),
+		NULL,
+		CLSCTX_ALL,
+		__uuidof(ISAXXMLReader),
+		(void**)(this->parser));
 }
 
 FopIfRenderer::~FopIfRenderer(void)
 {
-	if (this->inputSource) 
-		delete this->inputSource;
+	if (this->parser) {
+		this->parser->Release();
+	}
 
-	if (this->xml_buffer)
-		free(this->xml_buffer);
-
-	delete this->parser;
-	delete this->renderHandler;
-	delete this->pageCountHandler;
+	freeInputBuffer();
 }
 
 void FopIfRenderer::setErrorHandler(FopIfParseErrorHandler *const handler)
 {
-	this->parser->setErrorHandler(handler);
+	this->parser->putErrorHandler(handler);
 }
 
-bool FopIfRenderer::setFileSource(const LPWSTR filename)
+void FopIfRenderer::setFileSource(const LPWSTR filename)
 {
 	/* read the content of the file into local memory */
-
-	HANDLE file = CreateFileW(filename, GENERIC_READ, FILE_SHARE_READ, NULL, 
-		OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, NULL);
+	HANDLE file = CreateFileW(filename, 
+		GENERIC_READ, FILE_SHARE_READ, nullptr, 
+		OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, nullptr);
 
 	if (file == INVALID_HANDLE_VALUE)
-		return false;
+		throw std::invalid_argument("Could not open file.");
 
-	
-	if (this->xml_buffer) {
-		free(this->xml_buffer);
-		this->xml_buffer = NULL;
+	LARGE_INTEGER fileSize;
+	if (GetFileSizeEx(file, &fileSize)) {
+		CloseHandle(file);
+		throw std::invalid_argument("Could not get file size.");
 	}
 
-	DWORD fSize = GetFileSize(file, NULL);
-	this->xml_buffer = (char*) calloc(1, fSize + 1);
-
-	DWORD readSize;
-	if (!ReadFile(file, this->xml_buffer, fSize, &readSize, NULL) || readSize != fSize) {
-		free(this->xml_buffer);
-		return false;
+	size_t fSize = static_cast<size_t>(fileSize.QuadPart);
+	if (fSize > ULONG_MAX) {
+		CloseHandle(file);
+		throw std::invalid_argument("File too large.");
 	}
 
+	SAFEARRAY* xmlData = SafeArrayCreateVector(VT_UI1, 0, (ULONG)fSize);
+	if (!xmlData) {
+		CloseHandle(file);
+		throw std::bad_alloc();
+	}
+
+	BYTE* rawData = nullptr;
+	HRESULT hr = SafeArrayAccessData(xmlData, reinterpret_cast<void**>(&rawData));
+	if (FAILED(hr) || !rawData) {
+		SafeArrayDestroy(xmlData);
+		CloseHandle(file);
+		throw std::bad_alloc();
+	}
+
+	DWORD sizeRead;
+	if (!ReadFile(file, rawData, fSize, &sizeRead, nullptr) || sizeRead != fSize) {
+		SafeArrayUnaccessData(xmlData);
+		SafeArrayDestroy(xmlData);
+		CloseHandle(file);
+		throw std::runtime_error("Could not read file data");
+	}
 	CloseHandle(file);
 
-	/* setup the input source. We may reuse the documents content, so 
-	 * therefore we use MemBufInputSource */
-	if (this->inputSource)
-		delete this->inputSource;
-
-	this->inputSource = new xercesc::MemBufInputSource(
-		(const XMLByte*) this->xml_buffer, fSize, filename, false);
-
-	this->inputSource->setCopyBufToStream(true);
+	freeInputBuffer();
+	VariantInit(&this->input);
+	input.vt = VT_ARRAY | VT_UI1;
+	input.parray = xmlData;
 
 	/* get the number of pages by fast scanning for page start elements */
-	this->parser->setFeature(XMLUni::fgSAX2CoreValidation, true);
-	this->parser->setFeature(XMLUni::fgSAX2CoreNameSpaces, true);   
-
-	this->parser->setContentHandler(this->pageCountHandler);
-	try 
-	{
-		this->parser->parse(*(this->inputSource));
-	} catch (const XMLException& e) {
-		char* msg = XMLString::transcode(e.getMessage());
-		OutputDebugStringA(msg);
-		XMLString::release(&msg);
-	}
+	this->parser->putContentHandler(this->pageCountHandler);
+	this->parser->parse(this->input);
 
 	/* create render handler */
-	this->parser->setContentHandler(this->renderHandler);
-
-	return true;
+	this->parser->putContentHandler(this->renderHandler);
 }
 
 void FopIfRenderer::setImageBasePath(const LPWSTR basepath)
@@ -98,24 +93,22 @@ void FopIfRenderer::setImageBasePath(const LPWSTR basepath)
 	this->renderHandler->setImageBasePath(basepath);
 }
 
-
-bool FopIfRenderer::renderPage(int pageNumber, HDC dstDC)
+void FopIfRenderer::renderPage(int pageNumber, HDC dstDC)
 {
 	if (pageNumber != FopIfRenderSAXHandler::ALLPAGES && !(pageNumber > 0 && pageNumber <= getPageCount()))
-		return false;
+		return;
 
 	/* set render target */
 	this->renderHandler->setDC(dstDC);
-
-	/* print all pages and use StartPage and EndPage */
 	this->renderHandler->setRenderPageNumber(pageNumber);
+	this->parser->parse(this->input);
+}
 
-	try 
-	{
-		this->parser->parse(*(this->inputSource));
-	} catch (...) {
-		OutputDebugString(_T("Fehler im XML\n"));
-	}
+void FopIfRenderer::freeInputBuffer()
+{
+	if (this->input.vt != (VT_ARRAY | VT_UI1) || this->input.parray == nullptr)
+		return;
 
-	return true;
+	SafeArrayUnaccessData(this->input.parray);
+	VariantClear(&(this->input));
 }

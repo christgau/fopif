@@ -8,19 +8,10 @@
 #include "FreeImage.h"
 #include "FreeImagePlus.h"
 
-FopIfImageRenderer::FopIfImageRenderer(void)
-{
-}
-
-FopIfImageRenderer::~FopIfImageRenderer(void)
-{
-}
-
-bool FopIfImageRenderer::drawImage(LPWSTR filename, HDC drawDC, LPRECT drawRect)
+bool FopIfImageRenderer::drawImage(const std::filesystem::path& filename, HDC drawDC, RECT drawRect)
 {
 	fipImage img;
 
-	OutputDebugStringW(filename);
 	if (!img.loadU(filename))
 		return false;
 
@@ -47,9 +38,9 @@ bool FopIfImageRenderer::drawImage(LPWSTR filename, HDC drawDC, LPRECT drawRect)
 /*			BitBlt(drawDC, drawRect->left, drawRect->bottom, abs(drawRect->right - drawRect->left), 
 				abs(drawRect->bottom - drawRect->top), bmpDC, 0, 0, SRCCOPY);
 */
-			StretchBlt(drawDC, drawRect->left, drawRect->bottom, abs(
-				drawRect->right - drawRect->left), abs(drawRect->bottom - 
-				drawRect->top), bmpDC, 0, 0, img.getWidth(), img.getHeight(),
+			StretchBlt(drawDC, drawRect.left, drawRect.bottom, abs(
+				drawRect.right - drawRect.left), abs(drawRect.bottom -
+				drawRect.top), bmpDC, 0, 0, img.getWidth(), img.getHeight(),
 				SRCCOPY);
 
 			SelectObject(bmpDC, hbmpOld);

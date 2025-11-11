@@ -6,7 +6,7 @@
 class FopIfParseErrorHandler : public ISAXErrorHandler
 {
 public:
-	HRESULT fatalError(ISAXLocator __RPC_FAR* pLocator, const wchar_t* pwchErrorMessage, HRESULT errCode)
+	HRESULT __stdcall fatalError(ISAXLocator __RPC_FAR* pLocator, const wchar_t* pwchErrorMessage, HRESULT errCode)
 	{
 		presentError(pwchErrorMessage, errCode);
 	}
@@ -18,7 +18,7 @@ public:
 #endif
 	};
 
-	HRESULT error(ISAXLocator __RPC_FAR* pLocator, const wchar_t* pwchErrorMessage, HRESULT errCode)
+	HRESULT __stdcall error(ISAXLocator __RPC_FAR* pLocator, const wchar_t* pwchErrorMessage, HRESULT errCode)
 	{
 		presentError(pwchErrorMessage, errCode);
 	}

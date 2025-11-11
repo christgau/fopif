@@ -1,20 +1,14 @@
 #pragma once
 
 #include <stack>
-#include <xercesc/sax2/DefaultHandler.hpp>
-#include <xercesc/sax2/Attributes.hpp>
-#include <xercesc/util/XMLString.hpp>
+#include <filesystem>
+
+#include <MsXml6.h>
 
 #include "FopIfBorderTools.h"
 #include "FopIfFontfaceMapper.h"
 
-using xercesc::Attributes;
-using xercesc::DefaultHandler;
-using xercesc::XMLString;
-
-using namespace fop_if;
-
-class FopIfRenderSAXHandler : public DefaultHandler
+class FopIfRenderSAXHandler : public ISAXContentHandler
 {
 public:
 	FopIfRenderSAXHandler(void);
@@ -27,71 +21,103 @@ public:
 	void setRenderPageNumber(int pageNumber) 
 	{ 
 		renderPageNumber = pageNumber; 
-		currentPage = 1; 
+		currentPage = 0;
 	};
 
 	/* SAX handler for element start */
-	void startElement(const XMLCh* const uri, const XMLCh* const localname,
-        const XMLCh* const qname, const Attributes& attrs);
+	HRESULT STDMETHODCALLTYPE startElement(
+		const wchar_t __RPC_FAR* pwchNamespaceUri, int cchNamespaceUri,
+		const wchar_t __RPC_FAR* pwchLocalName, int cchLocalName,
+		const wchar_t __RPC_FAR* pwchRawName, int cchRawName,
+		ISAXAttributes __RPC_FAR* pAttributes);
 
 	/* SAX handler for element end */
-	void endElement(const XMLCh *const uri, const XMLCh *const localname, 
-		const XMLCh *const qname);
+	HRESULT STDMETHODCALLTYPE endElement(
+		const wchar_t __RPC_FAR* pwchNamespaceUri, int cchNamespaceUri,
+		const wchar_t __RPC_FAR* pwchLocalName, int cchLocalName,
+		const wchar_t __RPC_FAR* pwchRawName, int cchRawName);
 
 	/* SAX handler for text nodes */
-	void characters(const XMLCh *const chars, const XMLSize_t length);
+	HRESULT STDMETHODCALLTYPE characters(const wchar_t __RPC_FAR* pwchChars, int cchChars);
 
 	/* SAX handler for ignorable whitespace */
-	void ignorableWhitespace(const XMLCh *const chars, const XMLSize_t length);
+	HRESULT STDMETHODCALLTYPE ignorableWhitespace(const wchar_t __RPC_FAR* pwchChars, int cchChars);
+
+	HRESULT STDMETHODCALLTYPE processingInstruction(
+		const wchar_t __RPC_FAR* pwchTarget, int cchTarget,
+		const wchar_t __RPC_FAR* pwchData, int cchData)
+	{
+		return S_OK;
+	}
+
+	HRESULT STDMETHODCALLTYPE skippedEntity(const wchar_t __RPC_FAR* pwchVal, int cchVal)
+	{
+		return S_OK;
+	}
 
 	/* set base path for relative images */
-	void setImageBasePath(const LPWSTR base);
+	void setImageBasePath(std::filesystem::path basepath);
+
+	long __stdcall QueryInterface(const struct _GUID& riid, void** ppvObject)
+	{
+		return 0;
+	}
+
+	unsigned long __stdcall AddRef()
+	{
+		return 0;
+	}
+
+	unsigned long __stdcall Release()
+	{
+		return 0;
+	}
 
 	static const int ALLPAGES = -1;
 
 protected:
 	/* utility functions to get points and rects from IF-XML */
-	RECT getFopIfRect(const Attributes &attrs);
-	RECT getFopIfRect(const Attributes &attrs, int scaleBy);
+	RECT getFopIfRect(ISAXAttributes *attrs);
+	RECT getFopIfRect(ISAXAttributes *attrs, int scaleBy);
 
-	POINT getFopPoint(const Attributes &attrs);
-	POINT getFopPoint(const Attributes &attrs, int scaleBy);
+	POINT getFopPoint(ISAXAttributes *attrs);
+	POINT getFopPoint(ISAXAttributes *attrs, int scaleBy);
 
 	/* processing methods */
-	void processBorderRectStart(const Attributes &attrs);
+	void processBorderRectStart(ISAXAttributes *attrs);
 
-	void processClipRectStart(const Attributes &attrs);
+	void processClipRectStart(ISAXAttributes *attrs);
 	void processClipRectEnd();
 
-	void processFontStart(const Attributes &attrs);
+	void processFontStart(ISAXAttributes *attrs);
 
-	void processImageStart(const Attributes &attrs);
+	void processImageStart(ISAXAttributes *attrs);
 	void processImageEnd();
 
-	void processLineStart(const Attributes &attrs);
+	void processLineStart(ISAXAttributes *attrs);
 
-	void processRectStart(const Attributes &attrs);
+	void processRectStart(ISAXAttributes *attrs);
 
-	void processPageStart(const Attributes &attrs);
+	void processPageStart(ISAXAttributes *attrs);
 	void processPageEnd();
 
-	void processTextStart(const Attributes &attrs);
+	void processTextStart(ISAXAttributes *attrs);
 	void processTextEnd();
 
-	void processViewportStart(const Attributes &attrs);
+	void processViewportStart(ISAXAttributes *attrs);
 	void processViewportEnd();
 
 	/* add characters to the string buffer */
-	void addCharsToTextBuffer(const XMLCh *const chars);
+	void addCharsToTextBuffer(const std::wstring s);
 
 	/* draw a part of a border rect */
-	void drawBorderRectLine(RECT r, borderProps_t props);
+	void drawBorderRectLine(RECT r, fopif::borderProps_t props);
 
 	/* draw a line with the given style and width */
-	void drawLine(RECT r, lineStyle_t style, int width, COLORREF color);
+	void drawLine(RECT r, fopif::lineStyle_t style, int width, COLORREF color);
 
 	/* split a string containing ( ) */
-	bool extractDualNumericParams(const XMLCh *const chars, int& p1, int& p2);
+	void extractDualNumericParams(const std::wstring s, long& p1, long& p2);
 
 	/* set and unset the cliprect */
 	void setCliprect(RECT rect);
@@ -100,7 +126,6 @@ protected:
 	/* create new font from LogFont member currentFontSpec,
 	 * select the new font and delete the old one */
 	void updateFont();
-
 
 private:
 	/* the DC to draw the page in */
@@ -112,7 +137,7 @@ private:
 
 	/* text processing properties */
 	bool textProcessing;
-	XMLCh* textBuffer;
+	std::wstring textBuffer;
 	POINT textPos;
 	double textWordSpacing;
 	double textLetterSpacing;
@@ -137,9 +162,13 @@ private:
 	int savedDC;
 
 	/* base path relative images */
-	LPWSTR imgBasePath;
+	std::filesystem::path imgBasePath;
+
+	/*  */
+	long getIntAttributeValue(ISAXAttributes* attrs, const std::wstring attrName);
+	std::wstring getStringAttributeValue(ISAXAttributes* attrs, const std::wstring attrName, bool allowMissing = false);
 
 	/* check if the current page should be rendered */
-	bool hasToRenderCurrentPage();
-	bool isPrinting() { return (renderPageNumber == FopIfRenderSAXHandler::ALLPAGES); };
+	bool hasToRenderCurrentPage() noexcept;
+	bool isPrinting() const { return (renderPageNumber == FopIfRenderSAXHandler::ALLPAGES); };
 };

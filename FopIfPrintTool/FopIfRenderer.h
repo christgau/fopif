@@ -1,15 +1,11 @@
 #pragma once
 
-#include <xercesc/sax2/SAX2XMLReader.hpp>
-#include <xercesc/framework/MemBufInputSource.hpp>
+#include <MsXml6.h>
+#include <oleauto.h>
 
 #include "FopIfRenderSAXHandler.h"
 #include "FopIfPageCountSAXHandler.h"
 #include "FopIfParseErrorHandler.h"
-
-using xercesc::MemBufInputSource;
-using xercesc::SAX2XMLReader;
-
 
 class FopIfRenderer
 {
@@ -18,10 +14,10 @@ public:
 	~FopIfRenderer();
 
 	/* return the number pages within the FOP-IF */
-	int getPageCount() { return (pageCountHandler ? pageCountHandler->getPageCount() : 0); };
+	int getPageCount() { return pageCountHandler->getPageCount(); };
 
 	/* set a file as source */
-	bool setFileSource(const LPWSTR filename);
+	void setFileSource(const LPWSTR filename);
 
 	/* set the error handler */
 	void setErrorHandler(FopIfParseErrorHandler *const handler);
@@ -30,24 +26,23 @@ public:
 	void setImageBasePath(const LPWSTR basepath);
 
 	/* render a certain page to the device context */
-	bool renderPage(int pageNumber, HDC dstDC);
+	void renderPage(int pageNumber, HDC dstDC);
 
 	/* get the size of a page */
 	POINT getPageSize(int pageNumber) { return pageCountHandler->getPageSize(pageNumber); };
 
 private:
-	/* buffer containing the xml data */
-	char* xml_buffer;
-
-	/* memory source for SAX processing */
-	MemBufInputSource* inputSource;
-
 	/* the XML->SAX parser */
-	SAX2XMLReader* parser;
+	ISAXXMLReader* parser;
+
+	/* input buffer for MSXML */
+	VARIANT input;
 
 	/* handler for rendering */
 	FopIfRenderSAXHandler* renderHandler;
 
 	/* handler for page-counting and dimension detection */
 	FopIfPageCountSAXHandler *pageCountHandler;
+
+	void freeInputBuffer();
 };
