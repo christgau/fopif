@@ -16,6 +16,7 @@ BOOL APIENTRY DllMain(HMODULE hModule, DWORD ul_reason_for_call, LPVOID lpReserv
 	{
 		case DLL_PROCESS_ATTACH:
 		case DLL_THREAD_ATTACH:
+			CoInitialize(NULL);
 			break;
 		case DLL_PROCESS_DETACH:
 			if (imgBaseFilePath) {
@@ -23,7 +24,8 @@ BOOL APIENTRY DllMain(HMODULE hModule, DWORD ul_reason_for_call, LPVOID lpReserv
 				imgBaseFilePath = NULL;
 			}
 			/* intended fall through (!) */
-		case DLL_THREAD_DETACH:		
+		case DLL_THREAD_DETACH:
+			CoUninitialize();
 			break;
 	}
 
@@ -68,16 +70,17 @@ int FOPIFPRINTDLL_API fopIfPrintFileA(LPCSTR lpFileName, HDC hdc)
 
 int FOPIFPRINTDLL_API fopIfPrintFileW(LPWSTR lpFileName, HDC hdc)
 {
-	bool retval;
 	FopIfRenderer renderer;
-	int count;
 
-	renderer.setImageBasePath(imgBaseFilePath);
-	renderer.setFileSource(lpFileName);
-	retval = renderer.renderPage(FopIfRenderSAXHandler::ALLPAGES, hdc);
-	count = renderer.getPageCount();
+	try {
+		renderer.setImageBasePath(imgBaseFilePath);
+		renderer.setFileSource(lpFileName);
+		renderer.renderPage(FopIfRenderSAXHandler::ALLPAGES, hdc);
+	} catch (...) {
+		return -1;
+	}
 
-	return (retval ? count : -1);
+	return renderer.getPageCount();
 }
 
 void FOPIFPRINTDLL_API fopIfSetImageBaseDir(LPCWSTR basePath)
