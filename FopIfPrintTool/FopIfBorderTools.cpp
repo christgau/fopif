@@ -10,37 +10,37 @@
 #include <stdexcept>
 #include <cwctype>
 
-constexpr std::wstring_view FOP_RULE_STYLE_SOLID = _T("solid");
-constexpr std::wstring_view FOP_RULE_STYLE_DOTTED = _T("dotted");
-constexpr std::wstring_view FOP_RULE_STYLE_DASHED = _T("dashed");
-constexpr std::wstring_view FOP_RULE_STYLE_DOUBLE = _T("double");
-constexpr std::wstring_view FOP_RULE_STYLE_GROOVE = _T("groove");
-constexpr std::wstring_view FOP_RULE_STYLE_RIDGE = _T("ridge");
-
-constexpr std::wstring_view FOP_COLLAPSE_INNER = _T("collapse-inner");
-constexpr std::wstring_view FOP_COLLAPSE_OUTER = _T("collapse-outer");
-
 namespace fopif {
+
+	constexpr std::wstring_view RULE_STYLE_SOLID = _T("solid");
+	constexpr std::wstring_view RULE_STYLE_DOTTED = _T("dotted");
+	constexpr std::wstring_view RULE_STYLE_DASHED = _T("dashed");
+	constexpr std::wstring_view RULE_STYLE_DOUBLE = _T("double");
+	constexpr std::wstring_view RULE_STYLE_GROOVE = _T("groove");
+	constexpr std::wstring_view RULE_STYLE_RIDGE = _T("ridge");
+
+	constexpr std::wstring_view COLLAPSE_INNER = _T("collapse-inner");
+	constexpr std::wstring_view COLLAPSE_OUTER = _T("collapse-outer");
 
 	/* convert a atring to line style (case-insensitive) */
 	lineStyle_t stringToLineStyle(const std::wstring styleStr)
 	{
-		if (styleStr == FOP_RULE_STYLE_SOLID) {
+		if (styleStr == fopif::RULE_STYLE_SOLID) {
 			return LT_SOLID;
 		}
-		else if (styleStr == FOP_RULE_STYLE_DOTTED) {
+		else if (styleStr == fopif::RULE_STYLE_DOTTED) {
 			return LT_DOTTED;
 		}
-		else if (styleStr == FOP_RULE_STYLE_DASHED) {
+		else if (styleStr == fopif::RULE_STYLE_DASHED) {
 			return LT_DASHED;
 		}
-		else if (styleStr == FOP_RULE_STYLE_DOUBLE) {
+		else if (styleStr == fopif::RULE_STYLE_DOUBLE) {
 			return LT_DOUBLE;
 		}
-		else if (styleStr == FOP_RULE_STYLE_GROOVE) {
+		else if (styleStr == fopif::RULE_STYLE_GROOVE) {
 			return LT_GROOVE;
 		}
-		else if (styleStr == FOP_RULE_STYLE_RIDGE) {
+		else if (styleStr == fopif::RULE_STYLE_RIDGE) {
 			return LT_RIDGE;
 		}
 
@@ -52,9 +52,9 @@ namespace fopif {
 	COLORREF colorStringToColorRef(const std::wstring s)
 	{
 		if (s.starts_with(FOP_HEX_COLOR_PREFIX) && s.length() == 7) {
-			BYTE r = std::stol(s.substr(1, 2), nullptr, 16);
-			BYTE g = std::stol(s.substr(3, 2), nullptr, 16);
-			BYTE b = std::stol(s.substr(5, 2), nullptr, 16);
+			const BYTE r = static_cast<BYTE>(std::stol(s.substr(1, 2), nullptr, 16));
+			const BYTE g = static_cast<BYTE>(std::stol(s.substr(3, 2), nullptr, 16));
+			const BYTE b = static_cast<BYTE>(std::stol(s.substr(5, 2), nullptr, 16));
 
 			return RGB(r, g, b);
 		} else {
@@ -75,7 +75,13 @@ namespace fopif {
 	/* convert a string into a border line specification */
 	borderProps_t stringToBorderProps(const std::wstring styleStr)
 	{
-		borderProps_t retval;
+		borderProps_t retval = {
+			.style = fopif::LT_NONE,
+			.color = 0,
+			.width = 0,
+			.part = fopif::BP_NONE,
+			.collapse = fopif::BC_NONE
+		};
 
 		std::wstring s = styleStr;
 		std::transform(s.begin(), s.end(), s.begin(), std::tolower);
@@ -100,10 +106,10 @@ namespace fopif {
 				retval.width = std::stol(param, nullptr, 10);
 			}
 			else if (i == 3) {
-				if (param == FOP_COLLAPSE_OUTER) {
+				if (param == fopif::COLLAPSE_OUTER) {
 					retval.collapse = BC_OUTER;
 				}
-				else if (param == FOP_COLLAPSE_INNER) {
+				else if (param == fopif::COLLAPSE_INNER) {
 					retval.collapse = BC_INNER;
 				}
 			}
