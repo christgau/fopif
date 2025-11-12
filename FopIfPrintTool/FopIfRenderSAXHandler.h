@@ -7,6 +7,7 @@
 
 #include "FopIfBorderTools.h"
 #include "FopIfFontfaceMapper.h"
+#include "FopIfImageRenderer.h"
 
 class FopIfRenderSAXHandler : public ISAXContentHandler
 {
@@ -156,7 +157,7 @@ private:
 	HFONT currentFont;
 
 	/* image stuff */
-	RECT imageRect;
+	fopif::ImageRenderer imageRenderer;
 
 	/* DC save state */
 	int savedDC;

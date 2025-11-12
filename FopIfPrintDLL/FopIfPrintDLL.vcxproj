@@ -59,7 +59,6 @@
   <ItemDefinitionGroup Condition="'$(Configuration)|$(Platform)'=='Debug|Win32'">
     <ClCompile>
       <Optimization>Disabled</Optimization>
-      <AdditionalIncludeDirectories>G:\Libraries\FreeImage\3.15.4\Wrapper\FreeImagePlus\dist;G:\Libraries\FreeImage\3.15.4\Dist\;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
       <PreprocessorDefinitions>WIN32;_DEBUG;_WINDOWS;_USRDLL;FOPIFPRINTDLL_EXPORTS%(PreprocessorDefinitions)</PreprocessorDefinitions>
       <BasicRuntimeChecks>EnableFastChecks</BasicRuntimeChecks>
       <RuntimeLibrary>MultiThreadedDebugDLL</RuntimeLibrary>
@@ -69,7 +68,6 @@
       <LanguageStandard>stdcpp20</LanguageStandard>
     </ClCompile>
     <Link>
-      <AdditionalDependencies>G:\Libraries\FreeImage\3.15.4\Wrapper\FreeImagePlus\dist\FreeImagePlus.lib;G:\Libraries\FreeImage\3.15.4\Dist\FreeImage.lib;%(AdditionalDependencies)</AdditionalDependencies>
       <IgnoreSpecificDefaultLibraries>libcmtd.lib;libcmt.lib;%(IgnoreSpecificDefaultLibraries)</IgnoreSpecificDefaultLibraries>
       <ModuleDefinitionFile>fopifexports.def</ModuleDefinitionFile>
       <GenerateDebugInformation>true</GenerateDebugInformation>

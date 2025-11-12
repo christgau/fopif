@@ -2,7 +2,6 @@
 
 #include "FopIfCommon.h"
 #include "FopIfBorderTools.h"
-#include "FopIfImageRenderer.h"
 #include "FopIfRenderSAXHandler.h"
 
 #include <string>
@@ -37,7 +36,8 @@ FopIfRenderSAXHandler::FopIfRenderSAXHandler(void):
 		.lfPitchAndFamily = DEFAULT_PITCH, // | FF_SWISS,
 		.lfFaceName = { _T("Helvetica") }
 		},
-	imgBasePath(nullptr)
+	imgBasePath(nullptr),
+	imageRenderer()
 {
 
 }
@@ -193,7 +193,7 @@ POINT FopIfRenderSAXHandler::getFopPoint(ISAXAttributes *attrs)
 		throw std::runtime_error("Could not get attribute length");
 
 	POINT retval = { 0, 0 };
-	for (size_t i = 0; i < size; i++)
+	for (int i = 0; i < size; i++)
 	{
 		int ignored;
 		const wchar_t* uri, * localName, * qName, * value;
@@ -427,7 +427,7 @@ void FopIfRenderSAXHandler::processImageStart(ISAXAttributes *attrs)
 		}
 
 		filename.make_preferred();
-		FopIfImageRenderer::drawImage(filename, renderDC,
+		imageRenderer.drawImage(filename, renderDC,
 			getFopIfRect(attrs, MILLIPOINT_TO_HUNDERDTH_INCH));
 	}
 }
