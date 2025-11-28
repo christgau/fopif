@@ -103,7 +103,7 @@ namespace fopif {
 				retval.color = colorStringToColorRef(param);
 			}
 			else if (i == 2) {
-				retval.width = std::stol(param, nullptr, 10);
+				retval.width = std::stoi(param);
 			}
 			else if (i == 3) {
 				if (param == fopif::COLLAPSE_OUTER) {
