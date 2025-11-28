@@ -54,11 +54,24 @@ namespace fopif
 			WICDecodeMetadataCacheOnLoad, &decoder);
 
 		if (FAILED(hr)) {
+#ifdef _DEBUG
 			if (SaveDC(drawDC))	{
 				SelectObject(drawDC, GetStockObject(DEVICE_DEFAULT_FONT));
-				DrawText(drawDC, _T("Image not found"), -1, &drawRect, DT_CENTER | DT_NOPREFIX);
+				RECT r = drawRect;
+				auto msg = _T("Could not load image");
+				const int textHeight = std::abs(DrawText(drawDC, msg, -1, &r, DT_CENTER | DT_NOPREFIX | DT_CALCRECT));
+
+				SelectObject(drawDC, (HBRUSH)GetStockObject(BLACK_PEN));
+				Rectangle(drawDC, drawRect.left, drawRect.top, drawRect.right, drawRect.bottom);
+				drawRect.top = drawRect.top - std::abs(drawRect.bottom - drawRect.top) / 2 + textHeight / 2;
+				drawRect.bottom = drawRect.top - textHeight;
+				
+				std::swap(drawRect.top, drawRect.bottom);
+				SetTextAlign(drawDC, TA_BOTTOM);
+				DrawText(drawDC, msg, -1, &drawRect, DT_VCENTER | DT_CENTER | DT_NOPREFIX);
 				RestoreDC(drawDC, -1);
 			}
+#endif
 			return;
 			//throw std::runtime_error("Could not load image from file: " + filename.string());
 		}
