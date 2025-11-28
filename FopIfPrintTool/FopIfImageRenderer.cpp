@@ -130,6 +130,7 @@ namespace fopif
 			drawDC, drawRect.left, drawRect.bottom, std::abs(drawRect.right - drawRect.left), std::abs(drawRect.bottom - drawRect.top),
 			bmpDC, 0, 0, width, height, SRCCOPY);
 
+		DeleteObject(h_bmp);
 		SelectObject(bmpDC, old_bmp);
 		DeleteDC(bmpDC);
 
