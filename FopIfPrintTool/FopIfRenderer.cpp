@@ -3,112 +3,122 @@
 
 #include <stdexcept>
 
-FopIfRenderer::FopIfRenderer(void)
-	:
-	parser(nullptr)
+namespace fopif
 {
-	VariantInit(&this->input);
-	HRESULT hr = CoCreateInstance(
-		__uuidof(SAXXMLReader60),
-		NULL,
-		CLSCTX_ALL,
-		__uuidof(ISAXXMLReader),
-		(void**)(this->parser));
-}
+	Renderer::Renderer(void)
+		:
+		parser(nullptr)
+	{
+		VariantInit(&this->input);
+		const HRESULT hr = CoCreateInstance(__uuidof(SAXXMLReader60), NULL, CLSCTX_ALL, IID_PPV_ARGS(&this->parser));
 
-FopIfRenderer::~FopIfRenderer(void)
-{
-	if (this->parser) {
-		this->parser->Release();
+		if (!this->parser || FAILED(hr)) {
+			throw std::runtime_error(std::format("cannot create ISAXXMLReader instance ({:x})", hr));
+		}
+
+		this->pageCountHandler = new fopif::PageCountSAXHandler();
+		this->pageCountHandler->AddRef();
+
+		this->renderHandler = new fopif::RenderSAXHandler();
 	}
 
-	freeInputBuffer();
-}
+	Renderer::~Renderer(void)
+	{
+		if (this->parser) this->parser->Release();
+		if (this->pageCountHandler) this->pageCountHandler->Release();
 
-void FopIfRenderer::setErrorHandler(FopIfParseErrorHandler *const handler)
-{
-	this->parser->putErrorHandler(handler);
-}
+		delete this->renderHandler;
 
-void FopIfRenderer::setFileSource(const LPWSTR filename)
-{
-	/* read the content of the file into local memory */
-	HANDLE file = CreateFileW(filename, 
-		GENERIC_READ, FILE_SHARE_READ, nullptr, 
-		OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, nullptr);
+		freeInputBuffer();
+	}
 
-	if (file == INVALID_HANDLE_VALUE)
-		throw std::invalid_argument("Could not open file.");
+	void Renderer::setErrorHandler(FopIfParseErrorHandler* const handler)
+	{
+		this->parser->putErrorHandler(handler);
+	}
 
-	LARGE_INTEGER fileSize;
-	if (GetFileSizeEx(file, &fileSize)) {
+	void Renderer::setFileSource(const std::filesystem::path filename)
+	{
+		/* read the content of the file into local memory */
+		HANDLE file = CreateFileW(filename.c_str(),
+			GENERIC_READ, FILE_SHARE_READ, nullptr,
+			OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, nullptr);
+
+		if (file == INVALID_HANDLE_VALUE)
+			throw std::invalid_argument("Could not open file.");
+
+		LARGE_INTEGER fileSize;
+		if (!GetFileSizeEx(file, &fileSize)) {
+			CloseHandle(file);
+			throw std::invalid_argument("Could not get file size.");
+		}
+
+		const size_t fSize = static_cast<size_t>(fileSize.QuadPart);
+		if (fSize > ULONG_MAX) {
+			CloseHandle(file);
+			throw std::invalid_argument("File too large.");
+		}
+
+		SAFEARRAY* xmlData = SafeArrayCreateVector(VT_UI1, 0, static_cast<ULONG>(fSize));
+		if (!xmlData) {
+			CloseHandle(file);
+			throw std::bad_alloc();
+		}
+
+		BYTE* rawData = nullptr;
+		const HRESULT hr = SafeArrayAccessData(xmlData, reinterpret_cast<void**>(&rawData));
+		if (FAILED(hr) || !rawData) {
+			SafeArrayDestroy(xmlData);
+			CloseHandle(file);
+			throw std::bad_alloc();
+		}
+
+		DWORD sizeRead;
+		if (!ReadFile(file, rawData, fSize, &sizeRead, nullptr) || sizeRead != fSize) {
+			SafeArrayUnaccessData(xmlData);
+			SafeArrayDestroy(xmlData);
+			CloseHandle(file);
+			throw std::runtime_error("Could not read file data");
+		}
 		CloseHandle(file);
-		throw std::invalid_argument("Could not get file size.");
+
+		freeInputBuffer();
+		VariantInit(&this->input);
+		input.vt = VT_ARRAY | VT_UI1;
+		input.parray = xmlData;
+
+		/* get the number of pages by fast scanning for page start elements */
+		this->parser->putFeature(L"http://xml.org/sax/features/exhaustive-errors", VARIANT_TRUE);
+		this->parser->putContentHandler(this->pageCountHandler);
+		this->parser->parse(this->input);
+
+		/* create render handler */
+		this->parser->putContentHandler(this->renderHandler);
 	}
 
-	size_t fSize = static_cast<size_t>(fileSize.QuadPart);
-	if (fSize > ULONG_MAX) {
-		CloseHandle(file);
-		throw std::invalid_argument("File too large.");
+	void Renderer::setImageBasePath(const std::filesystem::path basepath)
+	{
+		this->renderHandler->setImageBasePath(basepath);
 	}
 
-	SAFEARRAY* xmlData = SafeArrayCreateVector(VT_UI1, 0, (ULONG)fSize);
-	if (!xmlData) {
-		CloseHandle(file);
-		throw std::bad_alloc();
+	void Renderer::renderPage(int pageNumber, HDC dstDC)
+	{
+		if (pageNumber != RenderSAXHandler::ALLPAGES && !(pageNumber >= 0 && pageNumber < getPageCount()))
+			return;
+
+		/* set render target */
+		this->renderHandler->setDC(dstDC);
+		this->renderHandler->setRenderPageNumber(pageNumber);
+		this->parser->parse(this->input);
 	}
 
-	BYTE* rawData = nullptr;
-	HRESULT hr = SafeArrayAccessData(xmlData, reinterpret_cast<void**>(&rawData));
-	if (FAILED(hr) || !rawData) {
-		SafeArrayDestroy(xmlData);
-		CloseHandle(file);
-		throw std::bad_alloc();
+	void Renderer::freeInputBuffer()
+	{
+		if (this->input.vt != (VT_ARRAY | VT_UI1) || this->input.parray == nullptr)
+			return;
+
+		SafeArrayUnaccessData(this->input.parray);
+		VariantClear(&(this->input));
 	}
 
-	DWORD sizeRead;
-	if (!ReadFile(file, rawData, fSize, &sizeRead, nullptr) || sizeRead != fSize) {
-		SafeArrayUnaccessData(xmlData);
-		SafeArrayDestroy(xmlData);
-		CloseHandle(file);
-		throw std::runtime_error("Could not read file data");
-	}
-	CloseHandle(file);
-
-	freeInputBuffer();
-	VariantInit(&this->input);
-	input.vt = VT_ARRAY | VT_UI1;
-	input.parray = xmlData;
-
-	/* get the number of pages by fast scanning for page start elements */
-	this->parser->putContentHandler(this->pageCountHandler);
-	this->parser->parse(this->input);
-
-	/* create render handler */
-	this->parser->putContentHandler(this->renderHandler);
-}
-
-void FopIfRenderer::setImageBasePath(const LPWSTR basepath)
-{
-	this->renderHandler->setImageBasePath(basepath);
-}
-
-void FopIfRenderer::renderPage(int pageNumber, HDC dstDC)
-{
-	if (pageNumber != FopIfRenderSAXHandler::ALLPAGES && !(pageNumber > 0 && pageNumber <= getPageCount()))
-		return;
-
-	/* set render target */
-	this->renderHandler->setDC(dstDC);
-	this->renderHandler->setRenderPageNumber(pageNumber);
-	this->parser->parse(this->input);
-}
-
-void FopIfRenderer::freeInputBuffer()
-{
-	if (this->input.vt != (VT_ARRAY | VT_UI1) || this->input.parray == nullptr)
-		return;
-
-	SafeArrayUnaccessData(this->input.parray);
-	VariantClear(&(this->input));
 }
