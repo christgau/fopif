@@ -149,7 +149,7 @@ protected:
 
 	/* set and unset the cliprect */
 	void setCliprect(RECT rect);
-	void restoreCliprect();
+	void restoreCliprect(const RECT rect);
 
 	/* create new font from LogFont member currentFontSpec,
 	 * select the new font and delete the old one */
@@ -171,12 +171,22 @@ private:
 	double textLetterSpacing;
 
 	/* viewport stuff */
+	typedef struct viewChange {
+		bool setOrigin;
+		POINT origin;
+		bool setClipRect;
+		RECT cliprect;
+	} viewChange_t;
+	std::stack <viewChange_t> viewChanges;
+
+	/*
 	std::stack<POINT> viewportOrgs;
 	std::stack<bool> viewportSetOrgs;
 	std::stack<bool> viewportSetClipRect;
 
-	/* cliping stuff */
+	/* cliping stuff * /
 	std::stack<RECT> clipRects;
+	*/
 
 	/* font related stuff */
 	FopIfFontfaceMapper fontMapper;	

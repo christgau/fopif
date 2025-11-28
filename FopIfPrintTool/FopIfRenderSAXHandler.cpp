@@ -344,7 +344,13 @@ void RenderSAXHandler::processClipRectStart(ISAXAttributes *attrs)
 
 void RenderSAXHandler::processClipRectEnd()
 {
-	restoreCliprect();
+	if (viewChanges.empty())
+		throw std::runtime_error("Unexpected clip-rect end element.");
+
+	const viewChange change = viewChanges.top();
+	viewChanges.pop();
+
+	restoreCliprect(change.cliprect);
 }
 
 void RenderSAXHandler::processContentStart()
@@ -589,7 +595,7 @@ void RenderSAXHandler::processTextStart(ISAXAttributes *attrs)
 void RenderSAXHandler::processViewportStart(ISAXAttributes *attrs)
 {
 	std::wstring attr = getStringAttributeValue(attrs, FOP_VIEWPORT_ATTR_TRANSFORM.data(), true);
-	bool viewPortChanged = false;
+	viewChange_t change{ .setOrigin = false, .origin{0, 0}, .setClipRect = false, .cliprect{0, 0, 0, 0}};
 
 	if (!attr.empty()) {
 		for (const auto token_subrange : std::views::split(attr, " ")) {
@@ -599,7 +605,7 @@ void RenderSAXHandler::processViewportStart(ISAXAttributes *attrs)
 			if (token.starts_with(_T("translate"))) {
 				POINT pt;
 				GetViewportOrgEx(renderDC, &pt);
-				viewportOrgs.push(pt);
+				change.origin = pt;
 
 				long x, y;
 				extractDualNumericParams(token, x, y);
@@ -608,21 +614,17 @@ void RenderSAXHandler::processViewportStart(ISAXAttributes *attrs)
 				LPtoDP(renderDC, &pt, 1);
 
 				SetViewportOrgEx(renderDC, pt.x, pt.y, NULL);
-				viewPortChanged = true;
+				change.setOrigin = true;
 			}
 		}
 	}
-
-	viewportSetOrgs.push(viewPortChanged);
 
 	std::wstring clipRectAttr = getStringAttributeValue(attrs, FOP_CLIPRECT_ATTR.data(), true);
 	if (!clipRectAttr.empty()) {
 		auto coord_range = clipRectAttr | std::views::split(std::wstring_view(_T(" ")));
 
-		const bool full_rect = std::ranges::distance(coord_range) == 4;
-		viewportSetClipRect.push(full_rect);
-
-		if (full_rect)	{
+		change.setClipRect = std::ranges::distance(coord_range) == 4;
+		if (change.setClipRect)	{
 			RECT r;
 
 			std::vector<std::wstring> coords;
@@ -642,41 +644,37 @@ void RenderSAXHandler::processViewportStart(ISAXAttributes *attrs)
 
 			setCliprect(r);
 		}
-	} else
-		viewportSetClipRect.push(false);
+	}
+
+	viewChanges.push(change);
 }
 
 
 void RenderSAXHandler::processViewportEnd()
 {
-	/* restore the old viewport origin */
-	const bool restoreOrg = viewportSetOrgs.top();
-	viewportSetOrgs.pop();
+	if (viewChanges.empty())
+		throw std::runtime_error("Unexpected viewport end element.");
 
-	if (restoreOrg) {
-		const POINT oldOrg = viewportOrgs.top();
-		viewportOrgs.pop();
-		SetViewportOrgEx(renderDC, oldOrg.x, oldOrg.y, NULL);
+	const viewChange_t change = viewChanges.top();
+
+	/* restore the old viewport origin */
+	if (change.setOrigin) {
+		SetViewportOrgEx(renderDC, change.origin.x, change.origin.y, NULL);
 	}
 
-	const bool b_restoreCliprect = viewportSetClipRect.top();
-	viewportSetClipRect.pop();
+	if (change.setClipRect) {
+		restoreCliprect(change.cliprect);
+	}
 
-	if (b_restoreCliprect) 
-		restoreCliprect();
+	viewChanges.pop();
 }
 
-void RenderSAXHandler::restoreCliprect()
+void RenderSAXHandler::restoreCliprect(const RECT rect)
 {
-	if (clipRects.empty())
-		return;
-
-	const RECT r = clipRects.top();
-
-	if (IsRectEmpty(&r))
+	if (IsRectEmpty(&rect))
 		SelectClipRgn(renderDC, NULL);
 	else {
-		HRGN rgn = CreateRectRgnIndirect(&r);
+		HRGN rgn = CreateRectRgnIndirect(&rect);
 		if (rgn != NULL) 
 		{
 			SelectClipRgn(renderDC, rgn);
@@ -684,8 +682,6 @@ void RenderSAXHandler::restoreCliprect()
 		} else
 			SelectClipRgn(renderDC, NULL);
 	}
-
-	clipRects.pop();
 }
 
 void RenderSAXHandler::setImageBasePath(std::filesystem::path basepath)
@@ -696,12 +692,12 @@ void RenderSAXHandler::setImageBasePath(std::filesystem::path basepath)
 void RenderSAXHandler::setCliprect(RECT rect)
 {
 	RECT r;
+	viewChange change{ .setOrigin = false, .origin{0, 0}, .setClipRect = false, .cliprect{0, 0, 0, 0} };
 
 	/* save the old cliprect */
-	if (GetClipBox(renderDC, &r) != ERROR)
-		clipRects.push(r);
-	else
-		clipRects.push({ 0, 0, 0, 0 });
+	change.setClipRect = true;
+	GetClipBox(renderDC, &change.cliprect);
+	viewChanges.push(change);
 
 	/* convert logical coordinates of the rect  */
 	POINT a;
