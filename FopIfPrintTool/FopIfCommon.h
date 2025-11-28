@@ -26,6 +26,7 @@ constexpr std::wstring_view FOP_IF_ELEMENT_LINE = _T("line");
 constexpr std::wstring_view FOP_IF_ELEMENT_BORDER_RECT = _T("border-rect");
 constexpr std::wstring_view FOP_IF_ELEMENT_FONT = _T("font");
 constexpr std::wstring_view FOP_IF_ELEMENT_TEXT = _T("text");
+constexpr std::wstring_view FOP_IF_ELEMENT_CONTENT = _T("content");
 
 constexpr std::wstring_view FOP_SIZE_ATTR_HEIGHT = _T("height");
 constexpr std::wstring_view FOP_SIZE_ATTR_WIDTH = _T("width");
@@ -71,8 +72,7 @@ constexpr std::wstring_view FOP_CLIPRECT_ATTR = _T("clip-rect");
 constexpr wchar_t CHAR_NBSPACE = 0x00A0;
 constexpr wchar_t CHAR_SPACE = 0x0020;
 
-constexpr double MILLIPOINT_TO_HUNDRED_MM = 72.0 * 2.54;
-constexpr uint32_t MILLIPOINT_TO_HUNDERDTH_INCH = 72;
+constexpr int MILLIPOINT_TO_HUNDERDTH_INCH = 72;
 
 constexpr std::wstring_view XLINK_HREF = _T("href");
 

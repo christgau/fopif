@@ -4,6 +4,7 @@
 #include "FopIfBorderTools.h"
 #include "FopIfRenderSAXHandler.h"
 
+#include <algorithm>
 #include <string>
 #include <stdexcept>
 #include <filesystem>
@@ -12,8 +13,9 @@
 constexpr double NO_WORD_SPACING = 0.0;
 constexpr double NO_LETTER_SPACING = 0.0;
 
+namespace fopif {
 
-FopIfRenderSAXHandler::FopIfRenderSAXHandler(void):
+RenderSAXHandler::RenderSAXHandler(void):
 	renderDC(0),
 	textBuffer(_T("")),
 	textProcessing(false),
@@ -36,17 +38,17 @@ FopIfRenderSAXHandler::FopIfRenderSAXHandler(void):
 		.lfPitchAndFamily = DEFAULT_PITCH, // | FF_SWISS,
 		.lfFaceName = { _T("Helvetica") }
 		},
-	imgBasePath(nullptr),
+	imgBasePath(_T("")),
 	imageRenderer()
 {
 
 }
 
-FopIfRenderSAXHandler::~FopIfRenderSAXHandler(void)
+RenderSAXHandler::~RenderSAXHandler(void)
 {
 }
 
-void FopIfRenderSAXHandler::addCharsToTextBuffer(std::wstring s)
+void RenderSAXHandler::addCharsToTextBuffer(std::wstring s)
 {
 	if (!textProcessing)
 		return;
@@ -54,7 +56,7 @@ void FopIfRenderSAXHandler::addCharsToTextBuffer(std::wstring s)
 	textBuffer.append(s);
 }
 
-HRESULT STDMETHODCALLTYPE FopIfRenderSAXHandler::characters(const wchar_t __RPC_FAR* pwchChars, int cchChars)
+HRESULT STDMETHODCALLTYPE RenderSAXHandler::characters(const wchar_t __RPC_FAR* pwchChars, int cchChars)
 {
 	if (!textProcessing)
 		return S_OK;
@@ -64,7 +66,7 @@ HRESULT STDMETHODCALLTYPE FopIfRenderSAXHandler::characters(const wchar_t __RPC_
 	return S_OK;
 }
 
-void FopIfRenderSAXHandler::drawBorderRectLine(RECT r, fopif::borderProps_t props)
+void RenderSAXHandler::drawBorderRectLine(RECT r, fopif::borderProps_t props)
 {
 	const int width = (int) ((props.width * 1.0) / (MILLIPOINT_TO_HUNDERDTH_INCH * 1.0));
 
@@ -88,9 +90,9 @@ void FopIfRenderSAXHandler::drawBorderRectLine(RECT r, fopif::borderProps_t prop
 	drawLine(r, props.style, width, props.color);
 }
 
-void FopIfRenderSAXHandler::drawLine(RECT r, fopif::lineStyle_t style, int width, COLORREF color)
+void RenderSAXHandler::drawLine(RECT r, fopif::lineStyle_t style, const int width, const COLORREF color) noexcept
 {
-	LOGPEN penSpec = { .lopnStyle = PS_SOLID, .lopnWidth = { width, 0 }, .lopnColor = color };
+	LOGPEN penSpec = { .lopnStyle = PS_SOLID, .lopnWidth = { .x = width, .y = 0 }, .lopnColor = color };
 
 	if (style == fopif::LT_SOLID)
 		penSpec.lopnStyle = PS_SOLID;
@@ -144,27 +146,27 @@ void FopIfRenderSAXHandler::drawLine(RECT r, fopif::lineStyle_t style, int width
 	}
 }
 
-HRESULT STDMETHODCALLTYPE FopIfRenderSAXHandler::endElement(
+HRESULT STDMETHODCALLTYPE RenderSAXHandler::endElement(
 	const wchar_t __RPC_FAR* pwchNamespaceUri, int cchNamespaceUri,
 	const wchar_t __RPC_FAR* pwchLocalName, int cchLocalName,
 	const wchar_t __RPC_FAR* pwchRawName, int cchRawName)
 {
-	if (wcscmp(pwchNamespaceUri, FOP_IF_NAMESPACE_URI.data()) == 0)
+	if (wcsncmp(pwchNamespaceUri, FOP_IF_NAMESPACE_URI.data(), cchNamespaceUri) == 0)
 	{
 		/* always process page starts and font setups */
-		if (wcscmp(pwchLocalName, FOP_IF_ELEMENT_PAGE.data()) == 0)
+		if (wcsncmp(pwchLocalName, FOP_IF_ELEMENT_PAGE.data(), cchLocalName) == 0)
 			processPageEnd();
 
 		/* process these element ends only when processing a page */
 		if (hasToRenderCurrentPage())  
 		{
-			if (wcscmp(pwchLocalName, FOP_IF_ELEMENT_TEXT.data()) == 0)
+			if (wcsncmp(pwchLocalName, FOP_IF_ELEMENT_TEXT.data(), cchLocalName) == 0)
 				processTextEnd();
-			else if (wcscmp(pwchLocalName, FOP_IF_ELEMENT_VIEWPORT.data()) == 0)
+			else if (wcsncmp(pwchLocalName, FOP_IF_ELEMENT_VIEWPORT.data(), cchLocalName) == 0)
 				processViewportEnd();
-			else if (wcscmp(pwchLocalName, FOP_IF_ELEMENT_GROUP.data()) == 0)
+			else if (wcsncmp(pwchLocalName, FOP_IF_ELEMENT_GROUP.data(), cchLocalName) == 0)
 				processViewportEnd();
-			else if (wcscmp(pwchLocalName, FOP_IF_ELEMENT_CLIP_RECT.data()) == 0)
+			else if (wcsncmp(pwchLocalName, FOP_IF_ELEMENT_CLIP_RECT.data(), cchLocalName) == 0)
 				processClipRectEnd();
 		}
 	}
@@ -172,7 +174,7 @@ HRESULT STDMETHODCALLTYPE FopIfRenderSAXHandler::endElement(
 	return S_OK;
 }
 
-void FopIfRenderSAXHandler::extractDualNumericParams(const std::wstring s, long& p1, long& p2)
+void RenderSAXHandler::extractDualNumericParams(const std::wstring s, long& p1, long& p2)
 {
 	const size_t start = s.find_first_of('(');
 	const size_t end = s.find_last_of(')');
@@ -185,38 +187,39 @@ void FopIfRenderSAXHandler::extractDualNumericParams(const std::wstring s, long&
 	p2 = std::stol(s.substr(delim + 1, end - delim - 1));
 }
 
-POINT FopIfRenderSAXHandler::getFopPoint(ISAXAttributes *attrs)
+POINT RenderSAXHandler::getFopPoint(ISAXAttributes *attrs)
 {
 	int size;
 
-	if (!SUCCEEDED(attrs->getLength(&size)))
+	if (FAILED(attrs->getLength(&size)))
 		throw std::runtime_error("Could not get attribute length");
 
 	POINT retval = { 0, 0 };
 	for (int i = 0; i < size; i++)
 	{
-		int ignored;
+		int ncUri, ncLocalName, ignored;
 		const wchar_t* uri, * localName, * qName, * value;
 
-		if (!SUCCEEDED(attrs->getName(i, &uri, &ignored, &localName, &ignored, &qName, &ignored)))
+		if (FAILED(attrs->getName(i, &uri, &ncUri, &localName, &ncLocalName, &qName, &ignored)))
 			throw std::runtime_error("Could not get attribute name");
 
-		if (wcscmp(uri, FOP_IF_NAMESPACE_URI.data()) == 0) {
-			if (!SUCCEEDED(attrs->getValue(i, &value, &ignored)))
+		if (wcsncmp(uri, FOP_IF_NAMESPACE_URI.data(), ncUri) == 0) {
+			int nch_value;
+			if (FAILED(attrs->getValue(i, &value, &nch_value)))
 				throw std::runtime_error("Could not get attribute value");
 
-			if (wcscmp(localName, FOP_POS_ATTR_X.data()) == 0)
-				retval.x = wcstol(value, NULL, 10);
-			else if (wcscmp(localName, FOP_POS_ATTR_Y.data()) == 0)
+			if (wcsncmp(localName, FOP_POS_ATTR_X.data(), ncLocalName) == 0)
+				retval.x = std::stol(std::wstring(value, nch_value));
+			else if (wcsncmp(localName, FOP_POS_ATTR_Y.data(), ncLocalName) == 0)
 				/* NOTE: negation is intentionally here */
-				retval.y = -wcstol(value, NULL, 10);
+				retval.y = -std::stol(std::wstring(value, nch_value));
 		}
 	}
 
 	return retval;
 }
 
-POINT FopIfRenderSAXHandler::getFopPoint(ISAXAttributes *attrs, int scaleBy)
+POINT RenderSAXHandler::getFopPoint(ISAXAttributes *attrs, int scaleBy)
 {
 	POINT retval = getFopPoint(attrs);
 
@@ -226,33 +229,33 @@ POINT FopIfRenderSAXHandler::getFopPoint(ISAXAttributes *attrs, int scaleBy)
 	return retval;
 }
 
-RECT FopIfRenderSAXHandler::getFopIfRect(ISAXAttributes *attrs)
+RECT RenderSAXHandler::getFopIfRect(ISAXAttributes *attrs)
 {
 	int size;
 
-	if (!SUCCEEDED(attrs->getLength(&size)))
+	if (FAILED(attrs->getLength(&size)))
 		throw std::runtime_error("Could not get attribute length");
 
 	RECT retval = { 0, 0, 0, 0 };
 	for (int i = 0; i < size; i++)
 	{
 		const wchar_t* uri, * localName, * qName, * value;
-		int ignored;
+		int nch_name, nch_value, ignored;
 
-		if (!SUCCEEDED(attrs->getName(i, &uri, &ignored, &localName, &ignored, &qName, &ignored)))
+		if (FAILED(attrs->getName(i, &uri, &ignored, &localName, &nch_name, &qName, &ignored)))
 			throw std::runtime_error("Could not get attribute name");
 
-		if (!SUCCEEDED(attrs->getValue(i, &value, &ignored)))
+		if (FAILED(attrs->getValue(i, &value, &nch_value)))
 			throw std::runtime_error("Could not get attribute value");
 
-		if (wcscmp(FOP_POS_ATTR_X.data(), localName) == 0)
-			retval.left = wcstol(value, nullptr, 10);
-		else if (wcscmp(FOP_POS_ATTR_Y.data(), localName) == 0)
-			retval.top = wcstol(value, nullptr, 10);
-		else if (wcscmp(FOP_SIZE_ATTR_WIDTH.data(), localName) == 0)
-			retval.right = wcstol(value, nullptr, 10);
-		else if (wcscmp(FOP_SIZE_ATTR_HEIGHT.data(), localName) == 0)
-			retval.bottom = wcstol(value, nullptr, 10);
+		if (wcsncmp(FOP_POS_ATTR_X.data(), localName, nch_name) == 0)
+			retval.left = std::stol(std::wstring(value, nch_value));
+		else if (wcsncmp(FOP_POS_ATTR_Y.data(), localName, nch_name) == 0)
+			retval.top = std::stol(std::wstring(value, nch_value));
+		else if (wcsncmp(FOP_SIZE_ATTR_WIDTH.data(), localName, nch_name) == 0)
+			retval.right = std::stol(std::wstring(value, nch_value));
+		else if (wcsncmp(FOP_SIZE_ATTR_HEIGHT.data(), localName, nch_name) == 0)
+			retval.bottom = std::stol(std::wstring(value, nch_value));
 	}
 
 	retval.right += retval.left;
@@ -265,7 +268,7 @@ RECT FopIfRenderSAXHandler::getFopIfRect(ISAXAttributes *attrs)
 }
 
 
-RECT FopIfRenderSAXHandler::getFopIfRect(ISAXAttributes *attrs, int scaleBy)
+RECT RenderSAXHandler::getFopIfRect(ISAXAttributes *attrs, int scaleBy)
 {
 	RECT retval = this->getFopIfRect(attrs);
 
@@ -277,18 +280,18 @@ RECT FopIfRenderSAXHandler::getFopIfRect(ISAXAttributes *attrs, int scaleBy)
 	return retval;
 }
 
-bool FopIfRenderSAXHandler::hasToRenderCurrentPage() noexcept
+bool RenderSAXHandler::hasToRenderCurrentPage() noexcept
 {
-	return (currentPage == renderPageNumber || renderPageNumber == FopIfRenderSAXHandler::ALLPAGES);
+	return (currentPage == renderPageNumber || renderPageNumber == RenderSAXHandler::ALLPAGES);
 }
 
-HRESULT STDMETHODCALLTYPE FopIfRenderSAXHandler::ignorableWhitespace(const wchar_t __RPC_FAR* pwchChars, int cchChars)
+HRESULT STDMETHODCALLTYPE RenderSAXHandler::ignorableWhitespace(const wchar_t __RPC_FAR* pwchChars, int cchChars)
 {
 	addCharsToTextBuffer(std::wstring(pwchChars, cchChars));
 	return S_OK;
 }
 
-void FopIfRenderSAXHandler::processBorderRectStart(ISAXAttributes *attrs)
+void RenderSAXHandler::processBorderRectStart(ISAXAttributes *attrs)
 {
 	const RECT r = getFopIfRect(attrs, MILLIPOINT_TO_HUNDERDTH_INCH);
 	fopif::borderProps_t props;
@@ -298,7 +301,7 @@ void FopIfRenderSAXHandler::processBorderRectStart(ISAXAttributes *attrs)
 	/* think: optimize for simple cases (just draw lines or whole rectangle)
 	 * but also take paths with changing pens into account */
 	if (SUCCEEDED(attrs->getValueFromName(
-		FOP_IF_NAMESPACE_URI.data(), (int)FOP_IF_NAMESPACE_URI.size(),
+		nullptr, 0,
 		FOP_BORDER_RECT_START.data(), (int)FOP_BORDER_RECT_START.size(),
 		&value, &ignored))) {
 		props = fopif::stringToBorderProps(value);
@@ -307,7 +310,7 @@ void FopIfRenderSAXHandler::processBorderRectStart(ISAXAttributes *attrs)
 	}
 
 	if (SUCCEEDED(attrs->getValueFromName(
-		FOP_IF_NAMESPACE_URI.data(), (int)FOP_IF_NAMESPACE_URI.size(),
+		nullptr, 0,
 		FOP_BORDER_RECT_END.data(), (int)FOP_BORDER_RECT_END.size(),
 		&value, &ignored))) {
 		props = fopif::stringToBorderProps(value);
@@ -316,7 +319,7 @@ void FopIfRenderSAXHandler::processBorderRectStart(ISAXAttributes *attrs)
 	}
 
 	if (SUCCEEDED(attrs->getValueFromName(
-		FOP_IF_NAMESPACE_URI.data(), (int)FOP_IF_NAMESPACE_URI.size(),
+		nullptr, 0,
 		FOP_BORDER_RECT_AFTER.data(), (int)FOP_BORDER_RECT_AFTER.size(),
 		&value, &ignored))) {
 		props = fopif::stringToBorderProps(value);
@@ -325,7 +328,7 @@ void FopIfRenderSAXHandler::processBorderRectStart(ISAXAttributes *attrs)
 	}
 	
 	if (SUCCEEDED(attrs->getValueFromName(
-		FOP_IF_NAMESPACE_URI.data(), (int)FOP_IF_NAMESPACE_URI.size(),
+		nullptr, 0,
 		FOP_BORDER_RECT_BEFORE.data(), (int)FOP_BORDER_RECT_BEFORE.size(),
 		&value, &ignored))) {
 		props = fopif::stringToBorderProps(value);
@@ -334,73 +337,78 @@ void FopIfRenderSAXHandler::processBorderRectStart(ISAXAttributes *attrs)
 	}
 }
 
-void FopIfRenderSAXHandler::processClipRectStart(ISAXAttributes *attrs)
+void RenderSAXHandler::processClipRectStart(ISAXAttributes *attrs)
 {
 	setCliprect(getFopIfRect(attrs, MILLIPOINT_TO_HUNDERDTH_INCH));
 }
 
-void FopIfRenderSAXHandler::processClipRectEnd()
+void RenderSAXHandler::processClipRectEnd()
 {
 	restoreCliprect();
 }
 
-void FopIfRenderSAXHandler::processFontStart(ISAXAttributes *attrs)
+void RenderSAXHandler::processContentStart()
+{
+	textBuffer.clear();
+}
+
+void RenderSAXHandler::processFontStart(ISAXAttributes *attrs)
 {
 	LOGFONT newFontSpec = currentFontSpec;
 	const wchar_t* value;
-	int ignored;
+	int nch;
 
 	/* set font size */
 	if (SUCCEEDED(attrs->getValueFromName(
-		FOP_IF_NAMESPACE_URI.data(), (int) FOP_IF_NAMESPACE_URI.size(),
+		nullptr, 0,
 		FOP_FONT_ATTR_SIZE.data(), (int) FOP_FONT_ATTR_SIZE.size(),
-		&value, &ignored))) {
-		newFontSpec.lfHeight = -wcstol(value, NULL, 10) / MILLIPOINT_TO_HUNDERDTH_INCH;
+		&value, &nch))) {
+		newFontSpec.lfHeight = -std::stol(std::wstring(value, nch)) / MILLIPOINT_TO_HUNDERDTH_INCH;
 	}
 
 	/* set font family (face name) */
 	if (SUCCEEDED(attrs->getValueFromName(
-		FOP_IF_NAMESPACE_URI.data(), (int) FOP_IF_NAMESPACE_URI.size(),
+		nullptr, 0,
 		FOP_FONT_ATTR_FAMILY.data(), (int) FOP_FONT_ATTR_FAMILY.size(),
-		&value, &ignored))) {
-		wcsncpy_s(newFontSpec.lfFaceName, 32, fontMapper.getFontfaceAlias(value).c_str(), _TRUNCATE);
+		&value, &nch))) {
+		wcsncpy_s(newFontSpec.lfFaceName, std::min<rsize_t>(32, nch), fontMapper.getFontfaceAlias(value).c_str(), _TRUNCATE);
 	}
 
 	/* set style (oblique, italic, backslant (not supported)) */
 	if (SUCCEEDED(attrs->getValueFromName(
-		FOP_IF_NAMESPACE_URI.data(), (int) FOP_IF_NAMESPACE_URI.size(),
+		nullptr, 0,
 		FOP_FONT_ATTR_STYLE.data(), (int) FOP_FONT_ATTR_STYLE.size(),
-		&value, &ignored))) {
+		&value, &nch))) {
 
-		if (wcscmp(value, FOP_FONT_STYLE_NORMAL.data()) == 0) {
+		if (wcsncmp(value, FOP_FONT_STYLE_NORMAL.data(), nch) == 0) {
 			newFontSpec.lfWeight = FW_NORMAL;
 			newFontSpec.lfItalic = FALSE;
 			newFontSpec.lfStrikeOut = FALSE;
 		}
 
-		if (wcscmp(value, FOP_FONT_STYLE_ITALIC.data())) {
+		if (wcsncmp(value, FOP_FONT_STYLE_ITALIC.data(), nch) == 0) {
 			newFontSpec.lfItalic = TRUE;
 		}
 
-		if (wcscmp(value, FOP_FONT_STYLE_OBLIQUE.data())) {
+		if (wcsncmp(value, FOP_FONT_STYLE_OBLIQUE.data(), nch) == 0) {
 			newFontSpec.lfWeight = FW_BOLD;
 		}
 	}
 
 	/* set font weight */
 	if (SUCCEEDED(attrs->getValueFromName(
-		FOP_IF_NAMESPACE_URI.data(), (int) FOP_IF_NAMESPACE_URI.size(),
+		nullptr, 0,
 		FOP_FONT_ATTR_WEIGHT.data(), (int) FOP_FONT_ATTR_WEIGHT.size(),
-		&value, &ignored))) {
-		newFontSpec.lfWeight = wcstol(value, NULL, 10);
+		&value, &nch))) {
+		newFontSpec.lfWeight = std::stol(std::wstring(value, nch));
 	}
 
 	/* set color */
 	if (SUCCEEDED(attrs->getValueFromName(
-		FOP_IF_NAMESPACE_URI.data(), (int) FOP_IF_NAMESPACE_URI.size(),
+		nullptr, 0,
 		FOP_FONT_ATTR_COLOR.data(), (int) FOP_FONT_ATTR_COLOR.size(),
-		&value, &ignored))) {
-		SetTextColor(renderDC, fopif::colorStringToColorRef(value));
+		&value, &nch))) {
+		SetTextColor(renderDC, fopif::colorStringToColorRef(std::wstring(value, nch)));
 	}
 
 	/* change and update the font if changes where made */
@@ -411,33 +419,37 @@ void FopIfRenderSAXHandler::processFontStart(ISAXAttributes *attrs)
 }
 
 
-void FopIfRenderSAXHandler::processImageStart(ISAXAttributes *attrs)
+void RenderSAXHandler::processImageStart(ISAXAttributes *attrs)
 {
 	const wchar_t* value;
-	int ignored;
+	int nch;
 
 	if (SUCCEEDED(attrs->getValueFromName(
 		FOP_XLINK_NAMESPACE_URI.data(), (int)FOP_XLINK_NAMESPACE_URI.size(),
-		XLINK_HREF.data(), (int)XLINK_HREF.size(), &value, &ignored)))
+		XLINK_HREF.data(), (int)XLINK_HREF.size(), &value, &nch)))
 	{
-		std::filesystem::path filename(value);
+		// This is Windows-specific since file path on Windows a path
+		// starting with "/" does not represent an absolute path
+		// (at least from ::path perspective).
+		size_t offset = wcsncmp(value, _T("file:///"), 8) ? 0 : 8;
+		std::filesystem::path filename(std::wstring(value + offset, nch - offset));
 		if (filename.is_relative()) {
 			filename = this->imgBasePath / filename;
 			filename = std::filesystem::canonical(filename);
 		}
 
 		filename.make_preferred();
-		imageRenderer.drawImage(filename, renderDC,
-			getFopIfRect(attrs, MILLIPOINT_TO_HUNDERDTH_INCH));
+		RECT r = getFopIfRect(attrs, MILLIPOINT_TO_HUNDERDTH_INCH);
+		imageRenderer.drawImage(filename, renderDC,	getFopIfRect(attrs, MILLIPOINT_TO_HUNDERDTH_INCH));
 	}
 }
 
-void FopIfRenderSAXHandler::processImageEnd()
+void RenderSAXHandler::processImageEnd()
 {
 
 }
 
-void FopIfRenderSAXHandler::processLineStart(ISAXAttributes *attrs)
+void RenderSAXHandler::processLineStart(ISAXAttributes *attrs)
 {
 	RECT r;
 
@@ -463,7 +475,7 @@ void FopIfRenderSAXHandler::processLineStart(ISAXAttributes *attrs)
 }
 
 
-void FopIfRenderSAXHandler::processRectStart(ISAXAttributes* attrs)
+void RenderSAXHandler::processRectStart(ISAXAttributes* attrs)
 {
 	RECT r = getFopIfRect(attrs, MILLIPOINT_TO_HUNDERDTH_INCH);
 	COLORREF color = fopif::stringToLineStyle(getStringAttributeValue(attrs, FOP_FILL_ATTR.data()));
@@ -476,7 +488,7 @@ void FopIfRenderSAXHandler::processRectStart(ISAXAttributes* attrs)
 }
 
 
-void FopIfRenderSAXHandler::processPageEnd()
+void RenderSAXHandler::processPageEnd()
 {
 	/* when printing all pages to printer DC, start a new page */
 	if (isPrinting())
@@ -490,9 +502,9 @@ void FopIfRenderSAXHandler::processPageEnd()
 }
 
 
-void FopIfRenderSAXHandler::processPageStart(ISAXAttributes *attrs)
+void RenderSAXHandler::processPageStart(ISAXAttributes *attrs)
 {
-	if (currentPage != renderPageNumber && renderPageNumber != FopIfRenderSAXHandler::ALLPAGES) 
+	if (currentPage != renderPageNumber && renderPageNumber != RenderSAXHandler::ALLPAGES)
 		return;
 
 	/* when printing all pages to printer DC, start a new page   */
@@ -511,7 +523,7 @@ void FopIfRenderSAXHandler::processPageStart(ISAXAttributes *attrs)
 }
 
 
-void FopIfRenderSAXHandler::processTextEnd()
+void RenderSAXHandler::processTextEnd()
 {
 	if (textProcessing) 
 	{
@@ -544,55 +556,57 @@ void FopIfRenderSAXHandler::processTextEnd()
 		}
 
 		textProcessing = false;
+		textBuffer.clear();
 	}
 }
 
 
-void FopIfRenderSAXHandler::processTextStart(ISAXAttributes *attrs)
+void RenderSAXHandler::processTextStart(ISAXAttributes *attrs)
 {
 	this->textProcessing = true;
 	textPos = getFopPoint(attrs, MILLIPOINT_TO_HUNDERDTH_INCH);
 
 	const wchar_t* value;
-	int ignored;
+	int nch;
 
 	textWordSpacing = NO_WORD_SPACING;
 	if (SUCCEEDED(attrs->getValueFromName(
-		FOP_IF_NAMESPACE_URI.data(), (int)FOP_IF_NAMESPACE_URI.size(),
+		nullptr, 0,
 		FOP_TEXT_WORD_SPACING.data(), (int)FOP_TEXT_WORD_SPACING.size(),
-		&value, &ignored))) {
-		textWordSpacing = wcstol(value, NULL, 10) * 1.0f / MILLIPOINT_TO_HUNDERDTH_INCH;
+		&value, &nch))) {
+		textWordSpacing = std::stol(std::wstring(value, nch)) * 1.0f / MILLIPOINT_TO_HUNDERDTH_INCH;
 	}
 
 	textLetterSpacing = NO_WORD_SPACING;
 	if (SUCCEEDED(attrs->getValueFromName(
-		FOP_IF_NAMESPACE_URI.data(), (int)FOP_IF_NAMESPACE_URI.size(),
+		nullptr, 0,
 		FOP_TEXT_LETTER_SPACING.data(), (int)FOP_TEXT_LETTER_SPACING.size(),
-		&value, &ignored))) {
-		textLetterSpacing = wcstol(value, NULL, 10) * 1.0f / MILLIPOINT_TO_HUNDERDTH_INCH;
+		&value, &nch))) {
+		textLetterSpacing = std::stol(std::wstring(value, nch)) * 1.0f / MILLIPOINT_TO_HUNDERDTH_INCH;
 	}
 }
 
-void FopIfRenderSAXHandler::processViewportStart(ISAXAttributes *attrs)
+void RenderSAXHandler::processViewportStart(ISAXAttributes *attrs)
 {
-	std::wstring attr = getStringAttributeValue(attrs, FOP_VIEWPORT_ATTR_TRANSFORM.data());
+	std::wstring attr = getStringAttributeValue(attrs, FOP_VIEWPORT_ATTR_TRANSFORM.data(), true);
 	bool viewPortChanged = false;
 
-	if (attr.empty()) {
+	if (!attr.empty()) {
 		for (const auto token_subrange : std::views::split(attr, " ")) {
 			/* keep the current view port origin in any case */
 			const std::wstring token(token_subrange.begin(), token_subrange.end());
 
-			POINT pt;
-			GetViewportOrgEx(renderDC, &pt);
-			viewportOrgs.push(pt);
-
 			if (token.starts_with(_T("translate"))) {
+				POINT pt;
+				GetViewportOrgEx(renderDC, &pt);
+				viewportOrgs.push(pt);
+
 				long x, y;
 				extractDualNumericParams(token, x, y);
 				pt.x = static_cast<long>(x * 1.0f / MILLIPOINT_TO_HUNDERDTH_INCH);
 				pt.y = static_cast<long>(-y * 1.0f / MILLIPOINT_TO_HUNDERDTH_INCH);
 				LPtoDP(renderDC, &pt, 1);
+
 				SetViewportOrgEx(renderDC, pt.x, pt.y, NULL);
 				viewPortChanged = true;
 			}
@@ -601,7 +615,7 @@ void FopIfRenderSAXHandler::processViewportStart(ISAXAttributes *attrs)
 
 	viewportSetOrgs.push(viewPortChanged);
 
-	std::wstring clipRectAttr = getStringAttributeValue(attrs, FOP_CLIPRECT_ATTR.data());
+	std::wstring clipRectAttr = getStringAttributeValue(attrs, FOP_CLIPRECT_ATTR.data(), true);
 	if (!clipRectAttr.empty()) {
 		auto coord_range = clipRectAttr | std::views::split(std::wstring_view(_T(" ")));
 
@@ -633,7 +647,7 @@ void FopIfRenderSAXHandler::processViewportStart(ISAXAttributes *attrs)
 }
 
 
-void FopIfRenderSAXHandler::processViewportEnd()
+void RenderSAXHandler::processViewportEnd()
 {
 	/* restore the old viewport origin */
 	const bool restoreOrg = viewportSetOrgs.top();
@@ -652,7 +666,7 @@ void FopIfRenderSAXHandler::processViewportEnd()
 		restoreCliprect();
 }
 
-void FopIfRenderSAXHandler::restoreCliprect()
+void RenderSAXHandler::restoreCliprect()
 {
 	if (clipRects.empty())
 		return;
@@ -674,12 +688,12 @@ void FopIfRenderSAXHandler::restoreCliprect()
 	clipRects.pop();
 }
 
-void FopIfRenderSAXHandler::setImageBasePath(std::filesystem::path basepath)
+void RenderSAXHandler::setImageBasePath(std::filesystem::path basepath)
 {	
 	imgBasePath = basepath.make_preferred();
 }
 
-void FopIfRenderSAXHandler::setCliprect(RECT rect)
+void RenderSAXHandler::setCliprect(RECT rect)
 {
 	RECT r;
 
@@ -714,38 +728,40 @@ void FopIfRenderSAXHandler::setCliprect(RECT rect)
 }
 
 
-HRESULT STDMETHODCALLTYPE FopIfRenderSAXHandler::startElement(
+HRESULT STDMETHODCALLTYPE RenderSAXHandler::startElement(
 	const wchar_t __RPC_FAR* pwchNamespaceUri, int cchNamespaceUri,
 	const wchar_t __RPC_FAR* pwchLocalName, int cchLocalName,
 	const wchar_t __RPC_FAR* pwchRawName, int cchRawName,
 	ISAXAttributes __RPC_FAR* pAttributes)
 {
-	if (wcscmp(pwchNamespaceUri, FOP_IF_NAMESPACE_URI.data()) == 0)
+	if (wcsncmp(pwchNamespaceUri, FOP_IF_NAMESPACE_URI.data(), cchNamespaceUri) == 0)
 	{
 		/* always process page starts and font setups */
-		if (wcscmp(pwchLocalName, FOP_IF_ELEMENT_PAGE.data()) == 0)
+		if (wcsncmp(pwchLocalName, FOP_IF_ELEMENT_PAGE.data(), cchLocalName) == 0)
 			processPageStart(pAttributes);
-		else if (wcscmp(pwchLocalName, FOP_IF_ELEMENT_FONT.data()) == 0)
+		else if (wcsncmp(pwchLocalName, FOP_IF_ELEMENT_FONT.data(), cchLocalName) == 0)
 			processFontStart(pAttributes);
 
 		/* process other nodes only when processing a current page (or all pages) */
 		if (hasToRenderCurrentPage())
 		{
-			if (wcscmp(pwchLocalName, FOP_IF_ELEMENT_TEXT.data()) == 0)
+			if (wcsncmp(pwchLocalName, FOP_IF_ELEMENT_CONTENT.data(), cchLocalName) == 0)
+				processContentStart();
+			else if (wcsncmp(pwchLocalName, FOP_IF_ELEMENT_TEXT.data(), cchLocalName) == 0)
 				processTextStart(pAttributes);
-			else if (wcscmp(pwchLocalName, FOP_IF_ELEMENT_LINE.data()) == 0)
+			else if (wcsncmp(pwchLocalName, FOP_IF_ELEMENT_LINE.data(), cchLocalName) == 0)
 				processLineStart(pAttributes);
-			else if (wcscmp(pwchLocalName, FOP_IF_ELEMENT_RECT.data()) == 0)
+			else if (wcsncmp(pwchLocalName, FOP_IF_ELEMENT_RECT.data(), cchLocalName) == 0)
 				processRectStart(pAttributes);
-			else if (wcscmp(pwchLocalName, FOP_IF_ELEMENT_VIEWPORT.data()) == 0)
+			else if (wcsncmp(pwchLocalName, FOP_IF_ELEMENT_VIEWPORT.data(), cchLocalName) == 0)
 				processViewportStart(pAttributes);
-			else if (wcscmp(pwchLocalName, FOP_IF_ELEMENT_BORDER_RECT.data()) == 0)
+			else if (wcsncmp(pwchLocalName, FOP_IF_ELEMENT_BORDER_RECT.data(), cchLocalName) == 0)
 				processBorderRectStart(pAttributes);
-			else if (wcscmp(pwchLocalName, FOP_IF_ELEMENT_IMAGE.data()) == 0)
+			else if (wcsncmp(pwchLocalName, FOP_IF_ELEMENT_IMAGE.data(), cchLocalName) == 0)
 				processImageStart(pAttributes);
-			else if (wcscmp(pwchLocalName, FOP_IF_ELEMENT_CLIP_RECT.data()) == 0)
+			else if (wcsncmp(pwchLocalName, FOP_IF_ELEMENT_CLIP_RECT.data(), cchLocalName) == 0)
 				processClipRectStart(pAttributes);
-			else if (wcscmp(pwchLocalName, FOP_IF_ELEMENT_GROUP.data()) == 0)
+			else if (wcsncmp(pwchLocalName, FOP_IF_ELEMENT_GROUP.data(), cchLocalName) == 0)
 				processViewportStart(pAttributes);
 		}
 	}
@@ -753,41 +769,48 @@ HRESULT STDMETHODCALLTYPE FopIfRenderSAXHandler::startElement(
 	return S_OK;
 }
 
-long FopIfRenderSAXHandler::getIntAttributeValue(ISAXAttributes* attrs, const std::wstring attrName)
+long RenderSAXHandler::getIntAttributeValue(ISAXAttributes* attrs, const std::wstring attrName)
 {
 	const wchar_t* value;
-	int ignored;
+	int nch;
 
-	if (SUCCEEDED(attrs->getValueFromName(
-		FOP_IF_NAMESPACE_URI.data(), (int)FOP_IF_NAMESPACE_URI.size(),
-		attrName.data(), (int)attrName.size(),
-		&value, &ignored))) {
-		return wcstol(value, NULL, 10);
+	if (SUCCEEDED(attrs->getValueFromName(nullptr, 0, attrName.data(), (int) attrName.size(), &value, &nch))) {
+		return std::stol(std::wstring(value, nch));
 	}
 
 	throw std::invalid_argument("Attribute not found: " + std::string(attrName.begin(), attrName.end()));
 }
 
-std::wstring FopIfRenderSAXHandler::getStringAttributeValue(ISAXAttributes* attrs, const std::wstring attrName,
+bool RenderSAXHandler::getIntAttributeValue(ISAXAttributes* attrs, const std::wstring attrName, long& value)
+{
+	const wchar_t* strValue;
+	int nch;
+
+	if (SUCCEEDED(attrs->getValueFromName(nullptr, 0, attrName.data(), (int) attrName.size(), &strValue, &nch))) {
+		value = std::stol(std::wstring(strValue, nch));
+		return true;
+	}
+	return false;
+}
+
+std::wstring RenderSAXHandler::getStringAttributeValue(ISAXAttributes* attrs, const std::wstring attrName,
 	bool allowMissing)
 {
 	const wchar_t* value;
-	int ignored;
+	int nch;
 
-	if (SUCCEEDED(attrs->getValueFromName(
-		FOP_IF_NAMESPACE_URI.data(), (int)FOP_IF_NAMESPACE_URI.size(),
-		attrName.data(), (int)attrName.size(),
-		&value, &ignored))) {
-		return std::wstring(value);
+	if (SUCCEEDED(attrs->getValueFromName(nullptr, 0, attrName.data(), (int) attrName.size(), &value, &nch))) {
+		return std::wstring(value, nch);
 	}
 
-	if (!allowMissing)
+	if (!allowMissing) {
 		throw std::invalid_argument("Attribute not found: " + std::string(attrName.begin(), attrName.end()));
+	}
 
 	return std::wstring();
 }
 
-void FopIfRenderSAXHandler::updateFont()
+void RenderSAXHandler::updateFont()
 {
 	HFONT newFont = CreateFontIndirect(&currentFontSpec);
 
@@ -800,4 +823,6 @@ void FopIfRenderSAXHandler::updateFont()
 	}
 
 	currentFont = newFont;
+}
+
 }

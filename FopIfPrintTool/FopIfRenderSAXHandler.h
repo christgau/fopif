@@ -9,11 +9,13 @@
 #include "FopIfFontfaceMapper.h"
 #include "FopIfImageRenderer.h"
 
-class FopIfRenderSAXHandler : public ISAXContentHandler
+namespace fopif {
+
+class RenderSAXHandler : public ISAXContentHandler
 {
 public:
-	FopIfRenderSAXHandler(void);
-	~FopIfRenderSAXHandler(void);
+	RenderSAXHandler(void);
+	~RenderSAXHandler(void);
 
 	/* set the DC where a page should be rendered into */
 	void setDC(HDC DC) { renderDC = DC; };
@@ -24,6 +26,29 @@ public:
 		renderPageNumber = pageNumber; 
 		currentPage = 0;
 	};
+
+	HRESULT STDMETHODCALLTYPE putDocumentLocator(ISAXLocator* pLocator) noexcept {
+		return S_OK;
+	}
+
+	HRESULT STDMETHODCALLTYPE startDocument(void) noexcept {
+		return S_OK;
+	};
+
+	HRESULT STDMETHODCALLTYPE endDocument(void) noexcept {
+		return S_OK;
+	};
+
+	HRESULT STDMETHODCALLTYPE startPrefixMapping(
+		const wchar_t* pwchPrefix, int cchPrefix,
+		const wchar_t* pwchUri, int cchUri) noexcept {
+		return S_OK;
+	}
+
+	HRESULT STDMETHODCALLTYPE endPrefixMapping(
+		const wchar_t* pwchPrefix, int cchPrefix) noexcept {
+		return S_OK;
+	}
 
 	/* SAX handler for element start */
 	HRESULT STDMETHODCALLTYPE startElement(
@@ -87,6 +112,8 @@ protected:
 	/* processing methods */
 	void processBorderRectStart(ISAXAttributes *attrs);
 
+	void processContentStart();
+
 	void processClipRectStart(ISAXAttributes *attrs);
 	void processClipRectEnd();
 
@@ -115,7 +142,7 @@ protected:
 	void drawBorderRectLine(RECT r, fopif::borderProps_t props);
 
 	/* draw a line with the given style and width */
-	void drawLine(RECT r, fopif::lineStyle_t style, int width, COLORREF color);
+	void drawLine(RECT r, fopif::lineStyle_t style, const int width, const COLORREF color) noexcept;
 
 	/* split a string containing ( ) */
 	void extractDualNumericParams(const std::wstring s, long& p1, long& p2);
@@ -165,11 +192,14 @@ private:
 	/* base path relative images */
 	std::filesystem::path imgBasePath;
 
-	/*  */
+	/* XML attribute helpers */
 	long getIntAttributeValue(ISAXAttributes* attrs, const std::wstring attrName);
+	bool getIntAttributeValue(ISAXAttributes* attrs, const std::wstring attrName, long& value);
 	std::wstring getStringAttributeValue(ISAXAttributes* attrs, const std::wstring attrName, bool allowMissing = false);
 
 	/* check if the current page should be rendered */
 	bool hasToRenderCurrentPage() noexcept;
-	bool isPrinting() const { return (renderPageNumber == FopIfRenderSAXHandler::ALLPAGES); };
+	bool isPrinting() const { return (renderPageNumber == fopif::RenderSAXHandler::ALLPAGES); };
 };
+
+} // namespace fopif
