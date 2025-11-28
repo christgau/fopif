@@ -13,12 +13,15 @@
 
 namespace fopif
 {
+	constexpr bool scaleImages = false;
+	constexpr bool renderDummy = false;
+
 	ImageRenderer::ImageRenderer()
 		:
 		m_pIWICFactory(nullptr)
 	{
 		HRESULT hr = CoCreateInstance(CLSID_WICImagingFactory, NULL, CLSCTX_INPROC_SERVER, IID_PPV_ARGS(&m_pIWICFactory));
-		if (!SUCCEEDED(hr))
+		if (FAILED(hr))
 			throw std::runtime_error("Could not create WIC Imaging Factory instance");
 	}
 
@@ -32,33 +35,78 @@ namespace fopif
 		HRESULT hr = S_OK;
 		IWICBitmapDecoder* decoder = NULL;
 
+		if (renderDummy) {
+			SaveDC(drawDC);
+			SelectObject(drawDC, GetStockObject(LTGRAY_BRUSH));
+			SelectObject(drawDC, GetStockObject(DC_PEN));
+			SetDCPenColor(drawDC, RGB(0x7f, 0x7f, 0x7f));
+			Rectangle(drawDC, drawRect.left, drawRect.top, drawRect.right, drawRect.bottom);
+			SelectObject(drawDC, GetStockObject(DEVICE_DEFAULT_FONT));
+			DrawText(drawDC, (std::to_wstring(std::abs(drawRect.right - drawRect.left)) + _T(" x ") + 
+				std::to_wstring(std::abs(drawRect.bottom - drawRect.top))).c_str(),	-1,
+				&drawRect, DT_CENTER | DT_SINGLELINE | DT_NOPREFIX);
+			RestoreDC(drawDC, -1);
+			return;
+		}
+
 		hr = m_pIWICFactory->CreateDecoderFromFilename(
 			filename.c_str(), nullptr, GENERIC_READ,
 			WICDecodeMetadataCacheOnLoad, &decoder);
 
-		if (!SUCCEEDED(hr)) {
-			decoder->Release();
-			throw std::runtime_error("Could not load image from file: " + filename.string());
+		if (FAILED(hr)) {
+			if (SaveDC(drawDC))	{
+				SelectObject(drawDC, GetStockObject(DEVICE_DEFAULT_FONT));
+				DrawText(drawDC, _T("Image not found"), -1, &drawRect, DT_CENTER | DT_NOPREFIX);
+				RestoreDC(drawDC, -1);
+			}
+			return;
+			//throw std::runtime_error("Could not load image from file: " + filename.string());
 		}
 
 		IWICBitmapFrameDecode* frame = NULL;
-		if (!SUCCEEDED(decoder->GetFrame(0, &frame))) {
+		if (FAILED(decoder->GetFrame(0, &frame))) {
 			decoder->Release();
 			throw std::runtime_error("Could not get image frame");
 		}
 
 		IWICBitmapSource* originalBitmapSource;
 		hr = frame->QueryInterface(IID_PPV_ARGS(&originalBitmapSource));
-		if (!SUCCEEDED(hr)) {
+		if (FAILED(hr)) {
 			frame->Release();
 			decoder->Release();
 			throw std::runtime_error("Could not get bitmap source from image frame");
 		}
 
+		IWICBitmapScaler* scaler = NULL;
+		if (scaleImages) {
+			/* scale image if necessary */
+			hr = m_pIWICFactory->CreateBitmapScaler(&scaler);
+			if (FAILED(hr)) {
+				originalBitmapSource->Release();
+				frame->Release();
+				decoder->Release();
+				throw std::runtime_error("Could not create bitmap scaler");
+			}
+
+			hr = scaler->Initialize(
+				originalBitmapSource,
+				static_cast<UINT>(std::abs(drawRect.right - drawRect.left)),
+				static_cast<UINT>(std::abs(drawRect.bottom - drawRect.top)),
+				WICBitmapInterpolationModeFant);
+			if (FAILED(hr)) {
+				scaler->Release();
+				originalBitmapSource->Release();
+				frame->Release();
+				decoder->Release();
+				throw std::runtime_error("Could not initialize bitmap scaler");
+			}
+		}
+
 		/* convert to bitmap for GDI */
 		IWICFormatConverter* converter = NULL;
 		m_pIWICFactory->CreateFormatConverter(&converter);
-		if (!SUCCEEDED(hr)) {
+		if (FAILED(hr)) {
+			scaler->Release();
 			originalBitmapSource->Release();
 			frame->Release();
 			decoder->Release();
@@ -66,13 +114,14 @@ namespace fopif
 		}
 
 		converter->Initialize(
-			originalBitmapSource, GUID_WICPixelFormat32bppPBGRA,
+			scaleImages ? scaler : originalBitmapSource, GUID_WICPixelFormat32bppPBGRA,
 			WICBitmapDitherTypeNone, NULL, 0.0,
 			WICBitmapPaletteTypeCustom);
 
 		IWICBitmapSource* renderBitmapSource;
 		hr = converter->QueryInterface(IID_PPV_ARGS(&renderBitmapSource));
-		if (!SUCCEEDED(hr)) {
+		if (FAILED(hr)) {
+			scaler->Release();
 			converter->Release();
 			originalBitmapSource->Release();
 			frame->Release();
@@ -81,8 +130,9 @@ namespace fopif
 		}
 
 		UINT width, height;
-		if (!SUCCEEDED(renderBitmapSource->GetSize(&width, &height))) {
+		if (FAILED(renderBitmapSource->GetSize(&width, &height))) {
 			renderBitmapSource->Release();
+			scaler->Release();
 			converter->Release();
 			originalBitmapSource->Release();
 			frame->Release();
@@ -106,6 +156,7 @@ namespace fopif
 		HBITMAP h_bmp = CreateDIBSection(drawDC, &bminfo, DIB_RGB_COLORS, &pvImageBits, NULL, 0);
 		if (h_bmp == NULL) {
 			renderBitmapSource->Release();
+			scaler->Release();
 			converter->Release();
 			originalBitmapSource->Release();
 			frame->Release();
@@ -117,6 +168,7 @@ namespace fopif
 		if (FAILED(hr)) {
 			DeleteObject(h_bmp);
 			renderBitmapSource->Release();
+			scaler->Release();
 			converter->Release();
 			originalBitmapSource->Release();
 			frame->Release();
@@ -133,8 +185,10 @@ namespace fopif
 		DeleteObject(h_bmp);
 		SelectObject(bmpDC, old_bmp);
 		DeleteDC(bmpDC);
-
 		renderBitmapSource->Release();
+		if (scaler) {
+			scaler->Release();
+		}
 		converter->Release();
 		originalBitmapSource->Release();
 		frame->Release();
