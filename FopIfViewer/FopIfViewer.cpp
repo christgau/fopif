@@ -31,6 +31,8 @@ struct {
 } g_state;
 
 
+void PerformZoom(HWND hWnd);
+
 LRESULT CALLBACK WndProc(HWND, UINT, WPARAM, LPARAM);
 INT_PTR CALLBACK AboutDlgMain(HWND, UINT, WPARAM, LPARAM);
 
@@ -100,6 +102,25 @@ int APIENTRY wWinMain(_In_ HINSTANCE hInstance,
 }
 
 
+static void PerformZoom(HWND hWnd, bool zoomIn)
+{
+	if (zoomIn) {
+		if (g_state.milliScale < 32000) {
+			g_state.milliScale *= 2;
+		}
+	} else {
+		if (g_state.milliScale > 1000) {
+			g_state.milliScale /= 2;
+		} else if (g_state.milliScale > 100) {
+			g_state.milliScale -= 100;
+		} else {
+			return;
+		}
+	}
+
+	RedrawWindow(hWnd, NULL, NULL, /*RDW_ERASE | */RDW_INVALIDATE | RDW_UPDATENOW);
+}
+
 LRESULT CALLBACK WndProc(HWND hWnd, UINT message, WPARAM wParam, LPARAM lParam)
 {
 	switch (message) {
@@ -141,19 +162,10 @@ LRESULT CALLBACK WndProc(HWND hWnd, UINT message, WPARAM wParam, LPARAM lParam)
 				RedrawWindow(hWnd, NULL, NULL, RDW_ERASE | RDW_INVALIDATE | RDW_UPDATENOW);
 				break;
 			case IDM_VIEW_ZOOM_IN:
-				if (g_state.milliScale < 32000) {
-					g_state.milliScale *= 2;
-					RedrawWindow(hWnd, NULL, NULL, /*RDW_ERASE | */RDW_INVALIDATE | RDW_UPDATENOW);
-				}
+				PerformZoom(hWnd, true);
 				break;
 			case IDM_VIEW_ZOOM_OUT:
-				if (g_state.milliScale > 1000) {
-					g_state.milliScale /= 2;
-					RedrawWindow(hWnd, NULL, NULL, RDW_ERASE | RDW_INVALIDATE | RDW_UPDATENOW);
-				} else if (g_state.milliScale > 100) {
-					g_state.milliScale -= 100;
-					RedrawWindow(hWnd, NULL, NULL, RDW_ERASE | RDW_INVALIDATE | RDW_UPDATENOW);
-				}
+				PerformZoom(hWnd, false);
 				break;
 			case IDM_VIEW_ROTATE_RIGHT:
 				g_state.rotation = (g_state.rotation + 1) % 4;
@@ -251,6 +263,12 @@ LRESULT CALLBACK WndProc(HWND hWnd, UINT message, WPARAM wParam, LPARAM lParam)
 			Ellipse(hdc, -72, 72, 72, -72);
 
 			EndPaint(hWnd, &ps);
+		}
+		break;
+	case WM_MOUSEWHEEL:
+		if (GET_KEYSTATE_WPARAM(wParam) == MK_CONTROL) {
+			const SHORT delta = GET_WHEEL_DELTA_WPARAM(wParam);
+			PerformZoom(hWnd, delta > 0);
 		}
 		break;
 	case WM_DESTROY:
