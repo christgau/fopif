@@ -14,7 +14,7 @@ double millipointToHundredMM(long millipoint)
 }
 
 
-HRESULT PageCountSAXHandler::startElement(
+HRESULT PageInfoSAXHandler::startElement(
 	const wchar_t __RPC_FAR* pwchNamespaceUri, int cchNamespaceUri,
 	const wchar_t __RPC_FAR* pwchLocalName, int cchLocalName,
 	const wchar_t __RPC_FAR* pwchRawName, int cchRawName,
@@ -25,13 +25,10 @@ HRESULT PageCountSAXHandler::startElement(
 
 	if (namespaceUri == FOP_IF_NAMESPACE_URI) {
 		if (name == FOP_IF_ELEMENT_PAGE) {
-			POINT pageSize = { 0, 0 };
+			fop::PageInfo page_info;
 
-			wchar_t buffer[16] = { 0 };
-			int bufsize = sizeof(buffer) / sizeof(buffer[0]);
-
-			// Debug: list all attributes
 #if 0
+			// Debug: list all attributes
 			int n;
 			HRESULT hr = pAttributes->getLength(&n);
 			if (FAILED(hr)) {
@@ -56,27 +53,32 @@ HRESULT PageCountSAXHandler::startElement(
 			}
 #endif
 
-			const wchar_t* pValue = &buffer[0];
-			HRESULT hr = pAttributes->getValueFromName(
-				nullptr, 0, FOP_SIZE_ATTR_WIDTH.data(), FOP_SIZE_ATTR_WIDTH.size(),
-				&pValue, &bufsize);
-			if (FAILED(hr) || !pValue) {
-				throw std::runtime_error("could not get width attribute");
-			}
-			pageSize.x = millipointToHundredMM(std::stol(std::wstring(pValue, bufsize)));
+			int n_attribues = 0;
+			pAttributes->getLength(&n_attribues);
 
-			memset(&buffer[0], 0, sizeof(buffer));
-			bufsize = sizeof(buffer) / sizeof(buffer[0]);
-			pValue = &buffer[0];
-			hr = pAttributes->getValueFromName(
-				nullptr, 0,	FOP_SIZE_ATTR_HEIGHT.data(), FOP_SIZE_ATTR_HEIGHT.size(),
-				&pValue, &bufsize);
-			if (FAILED(hr) || !pValue) {
-				throw std::runtime_error("could not get height attribute");
-			}
-			pageSize.y = millipointToHundredMM(std::stol(std::wstring(pValue, bufsize)));
+			for (int i = 0; i < n_attribues; i++) {
+				const wchar_t *name_str, *value_str;
+				int nch_name = 0, nch_value = 0;
 
-			pageSizes.push_back(pageSize);
+				pAttributes->getLocalName(i, &name_str, &nch_name);
+				pAttributes->getValue(i, &value_str, &nch_value);
+
+				std::wstring value(value_str, nch_value);
+
+				if (wcsncmp(name_str, _T("index"), nch_name) == 0) {
+					page_info.index = std::stoi(value);
+				} else if (wcsncmp(name_str, _T("name"), nch_name) == 0) {
+					page_info.name = value;
+				} else if (wcsncmp(name_str, _T("page-master-name"), nch_name) == 0) {
+					page_info.page_master = value;
+				} else if (wcsncmp(name_str, _T("width"), nch_name) == 0) {
+					page_info.width = (uint32_t) millipointToHundredMM(std::stoi(value));
+				} else if (wcsncmp(name_str, _T("height"), nch_name) == 0) {
+					page_info.height = (uint32_t) millipointToHundredMM(std::stoi(value));
+				}
+			}
+
+			page_infos->push_back(page_info);
 		}
 	}
 

@@ -1,31 +1,18 @@
 #pragma once
 
-#include <windows.h>
 #include <vector>
 #include <stdexcept>
 
 #include <MsXml6.h>
 
+#include <FopIfCommon.h>
+
 namespace fopif
 {
 
-class PageCountSAXHandler : public ISAXContentHandler
+class PageInfoSAXHandler : public ISAXContentHandler
 {
 public:
-	/* returns the number pages found wihthin the IF document */
-	int getPageCount() noexcept {
-		return pageSizes.size();
-	};
-
-	/* return the dimensions of the page in 0.01 Millimeters */
-	POINT getPageSize(size_t pageNumber) {
-		if (pageNumber < pageSizes.size()) {
-            return pageSizes.at(pageNumber);
-		}
-
-		throw std::invalid_argument("Page number out of range");
-	};
-
 	// IUnknown methods
     HRESULT STDMETHODCALLTYPE QueryInterface(REFIID riid, _COM_Outptr_ void __RPC_FAR *__RPC_FAR *ppvObject)
     {
@@ -121,8 +108,12 @@ public:
         return S_OK;
     }
 
+    void setPageInfos(std::vector<fop::PageInfo> *page_infos) {
+        this->page_infos = page_infos;
+    }
+
 private:
-	std::vector<POINT> pageSizes;
+	std::vector<fop::PageInfo> *page_infos;
     ULONG mRefCount;
 };
 

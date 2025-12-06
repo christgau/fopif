@@ -16,16 +16,12 @@ namespace fopif
 			throw std::runtime_error(std::format("cannot create ISAXXMLReader instance ({:x})", hr));
 		}
 
-		this->pageCountHandler = new fopif::PageCountSAXHandler();
-		this->pageCountHandler->AddRef();
-
 		this->renderHandler = new fopif::RenderSAXHandler();
 	}
 
 	Renderer::~Renderer(void)
 	{
 		if (this->parser) this->parser->Release();
-		if (this->pageCountHandler) this->pageCountHandler->Release();
 
 		delete this->renderHandler;
 
@@ -87,9 +83,14 @@ namespace fopif
 		input.vt = VT_ARRAY | VT_UI1;
 		input.parray = xmlData;
 
-		/* get the number of pages by fast scanning for page start elements */
+		/* get page infos by fast scanning for page start elements */
+		PageInfoSAXHandler page_info_handler;
+		/* not sure why AddRef is really required here, but without we get exceptions */
+		page_info_handler.AddRef();
+		page_info_handler.setPageInfos(&page_infos);
+
 		this->parser->putFeature(L"http://xml.org/sax/features/exhaustive-errors", VARIANT_TRUE);
-		this->parser->putContentHandler(this->pageCountHandler);
+		this->parser->putContentHandler(&page_info_handler);
 		this->parser->parse(this->input);
 
 		/* create render handler */

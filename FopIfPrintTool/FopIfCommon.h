@@ -1,9 +1,23 @@
 #pragma once
 
+#include <string>
 #include <string_view>
 #include <stdint.h>
 
 #include "stdafx.h"
+
+namespace fop {
+	typedef struct {
+		// Name of the page, usually the "page number"
+		std::wstring name;
+		// Name of the page master for that page
+		std::wstring page_master;
+		size_t index;
+		// Dimensions of the page (converted fro millipoint to 1/100 Millimeter
+		uint32_t width;
+		uint32_t height;
+	} PageInfo;
+}
 
 constexpr std::wstring_view FOP_IF_NAMESPACE_URI = _T("http://xmlgraphics.apache.org/fop/intermediate");
 constexpr std::wstring_view FOP_XLINK_NAMESPACE_URI = _T("http://www.w3.org/1999/xlink");

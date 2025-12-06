@@ -18,7 +18,7 @@ namespace fopif
 		~Renderer();
 
 		/* return the number pages within the FOP-IF */
-		int getPageCount() { return pageCountHandler->getPageCount(); };
+		int getPageCount() { return page_infos.size(); };
 
 		/* set a file as source */
 		void setFileSource(const std::filesystem::path filename);
@@ -33,7 +33,16 @@ namespace fopif
 		void renderPage(int pageNumber, HDC dstDC);
 
 		/* get the size of a page */
-		POINT getPageSize(int pageNumber) { return pageCountHandler->getPageSize(pageNumber); };
+		POINT getPageSize(const int pageIndex) {
+			fop::PageInfo page_info = page_infos.at(pageIndex);
+			POINT retval(page_info.width, page_info.height);
+
+			return retval;
+		};
+
+		const std::vector<fop::PageInfo> getPageInfos() {
+			return this->page_infos;
+		}
 
 	private:
 		/* the XML->SAX parser */
@@ -42,11 +51,11 @@ namespace fopif
 		/* input buffer for MSXML */
 		VARIANT input;
 
+		/* page infos */
+		std::vector<fop::PageInfo> page_infos;
+
 		/* handler for rendering */
 		RenderSAXHandler* renderHandler;
-
-		/* handler for page-counting and dimension detection */
-		fopif::PageCountSAXHandler* pageCountHandler;
 
 		void freeInputBuffer();
 	};
