@@ -41,6 +41,7 @@ struct {
 
 
 void PerformZoom(HWND hWnd);
+static void SetCurrentPage(int pageNumber);
 static void PerformScroll(const HWND hWnd, const int direction, const WPARAM wParam, LONG& position, const LONG maxPosition);
 static void PerformZoom(HWND hWnd, bool zoomIn);
 static void PostProcessZoomChange(HWND hWnd);
@@ -118,6 +119,17 @@ int APIENTRY wWinMain(_In_ HINSTANCE hInstance,
 	return (int) msg.wParam;
 }
 
+static void SetCurrentPage(int pageNumber)
+{
+	if (pageNumber < 0 || pageNumber >= g_state.renderer->getPageCount())
+		return;
+
+	g_state.currentPage = pageNumber;
+	UpdateVisualPagePixelSize();
+	UpdateScrollbarInfos();
+
+	RedrawWindow(g_state.hMainWnd, NULL, NULL, RDW_ERASE | RDW_INVALIDATE | RDW_UPDATENOW);
+}
 
 static void UpdateVisualPagePixelSize()
 {
@@ -319,6 +331,19 @@ LRESULT CALLBACK WndProc(HWND hWnd, UINT message, WPARAM wParam, LPARAM lParam)
 			case IDM_VIEW_SCROLL_LEFT:
 			case IDM_VIEW_SCROLL_RIGHT:
 				PostMessage(hWnd, WM_HSCROLL, WPARAM(wmId == IDM_VIEW_SCROLL_LEFT ? SB_LINELEFT : SB_LINERIGHT), 0);
+				break;
+			// Paging
+			case IDM_PAGE_FIRST:
+				SetCurrentPage(0);
+				break;
+			case IDM_PAGE_LAST:
+				SetCurrentPage(g_state.renderer->getPageCount() - 1);
+				break;
+			case IDM_PAGE_NEXT:
+				SetCurrentPage(g_state.currentPage + 1);
+				break;
+			case IDM_PAGE_PREVIOUS:
+				SetCurrentPage(g_state.currentPage - 1);
 				break;
 			default:
 				return DefWindowProc(hWnd, message, wParam, lParam);
