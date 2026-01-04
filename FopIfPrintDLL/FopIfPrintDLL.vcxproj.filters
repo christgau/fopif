@@ -30,9 +30,6 @@
     <ClCompile Include="..\FopIfPrintTool\FopIfPageCountSAXHandler.cpp">
       <Filter>Quelldateien</Filter>
     </ClCompile>
-    <ClCompile Include="..\FopIfPrintTool\FopIfParseErrorHandler.cpp">
-      <Filter>Quelldateien</Filter>
-    </ClCompile>
     <ClCompile Include="FopIfPrintDLL.cpp">
       <Filter>Quelldateien</Filter>
     </ClCompile>

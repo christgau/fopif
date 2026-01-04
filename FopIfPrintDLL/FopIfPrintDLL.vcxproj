@@ -109,7 +109,6 @@
     <ClCompile Include="..\FopIfPrintTool\FopIfGuiErrorHandler.cpp" />
     <ClCompile Include="..\FopIfPrintTool\FopIfImageRenderer.cpp" />
     <ClCompile Include="..\FopIfPrintTool\FopIfPageCountSAXHandler.cpp" />
-    <ClCompile Include="..\FopIfPrintTool\FopIfParseErrorHandler.cpp" />
     <ClCompile Include="FopIfPrintDLL.cpp" />
     <ClCompile Include="..\FopIfPrintTool\FopIfRenderer.cpp" />
     <ClCompile Include="..\FopIfPrintTool\FopIfRenderSAXHandler.cpp" />

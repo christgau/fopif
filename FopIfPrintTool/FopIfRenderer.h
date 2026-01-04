@@ -32,7 +32,7 @@ namespace fopif
 		/* render a certain page to the device context */
 		void renderPage(int pageNumber, HDC dstDC);
 
-		/* get the size of a page */
+		/* get the size of a page in 0.01 millimeters */
 		POINT getPageSize(const int pageIndex) {
 			fop::PageInfo page_info = page_infos.at(pageIndex);
 			POINT retval(page_info.width, page_info.height);

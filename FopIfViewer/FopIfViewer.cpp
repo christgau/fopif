@@ -28,13 +28,21 @@ struct {
 	unsigned short rotation = 0;
 	// Manual shift of the viewport origin
 	POINT originShift = { 0, 0 };
+	// current page pixel size
+	POINT pagePixelSize = { 0, 0 };
+	// main window handle and client rect
+	HWND hMainWnd = NULL;
+	RECT clientRect = { 0, 0 };
 } g_state;
 
 
 void PerformZoom(HWND hWnd);
+static void PerformZoom(HWND hWnd, bool zoomIn);
+static void UpdateVisualPagePixelSize();
 
 LRESULT CALLBACK WndProc(HWND, UINT, WPARAM, LPARAM);
 INT_PTR CALLBACK AboutDlgMain(HWND, UINT, WPARAM, LPARAM);
+
 
 int APIENTRY wWinMain(_In_ HINSTANCE hInstance,
 					 _In_opt_ HINSTANCE hPrevInstance,
@@ -76,14 +84,16 @@ int APIENTRY wWinMain(_In_ HINSTANCE hInstance,
 	g_state.renderer = new fopif::Renderer();
 	g_state.renderer->setFileSource(_T("F:\\temp\\example.if"));
 
-	const HWND hWnd = CreateWindowW(szWindowClass, szTitle, WS_OVERLAPPEDWINDOW | WS_VSCROLL | WS_HSCROLL,
+	g_state.hMainWnd = CreateWindowW(szWindowClass, szTitle, WS_OVERLAPPEDWINDOW | WS_VSCROLL | WS_HSCROLL,
 		CW_USEDEFAULT, 0, CW_USEDEFAULT, 0, nullptr, nullptr, hInstance, nullptr);
-	if (!hWnd) {
+	if (!g_state.hMainWnd) {
 		return FALSE;
 	}
 
-	ShowWindow(hWnd, nCmdShow);
-	UpdateWindow(hWnd);
+	SetCurrentPage(0);
+
+	ShowWindow(g_state.hMainWnd, nCmdShow);
+	UpdateWindow(g_state.hMainWnd);
 
 	const HACCEL hAccelTable = LoadAccelerators(hInstance, MAKEINTRESOURCE(IDC_FOPIFVIEWER));
 
@@ -102,6 +112,25 @@ int APIENTRY wWinMain(_In_ HINSTANCE hInstance,
 }
 
 
+static void UpdateVisualPagePixelSize()
+{
+	POINT pageSize = g_state.renderer->getPageSize(g_state.currentPage);
+	g_state.pagePixelSize.x = static_cast<LONG>(pageSize.x * (g_state.milliScale / 1000.0f));
+	g_state.pagePixelSize.y = static_cast<LONG>(pageSize.y * (g_state.milliScale / 1000.0f));
+
+	if (g_state.rotation % 2 == 1) {
+		std::swap(g_state.pagePixelSize.x, g_state.pagePixelSize.y);
+	}
+
+	const HDC dc = GetDC(g_state.hMainWnd);
+
+	SetMapMode(dc, MM_HIMETRIC);
+	LPtoDP(dc, &g_state.pagePixelSize, 1);
+
+	g_state.pagePixelSize.x = std::abs(g_state.pagePixelSize.x);
+	g_state.pagePixelSize.y = std::abs(g_state.pagePixelSize.y);
+}
+
 static void PerformZoom(HWND hWnd, bool zoomIn)
 {
 	if (zoomIn) {
@@ -118,7 +147,8 @@ static void PerformZoom(HWND hWnd, bool zoomIn)
 		}
 	}
 
-	RedrawWindow(hWnd, NULL, NULL, /*RDW_ERASE | */RDW_INVALIDATE | RDW_UPDATENOW);
+	UpdateVisualPagePixelSize();
+	RedrawWindow(hWnd, NULL, NULL, RDW_ERASE | RDW_INVALIDATE | RDW_UPDATENOW);
 }
 
 LRESULT CALLBACK WndProc(HWND hWnd, UINT message, WPARAM wParam, LPARAM lParam)
@@ -175,6 +205,7 @@ LRESULT CALLBACK WndProc(HWND hWnd, UINT message, WPARAM wParam, LPARAM lParam)
 				g_state.rotation = (g_state.rotation + 4 - 1) % 4;
 				RedrawWindow(hWnd, NULL, NULL, RDW_ERASE | RDW_INVALIDATE | RDW_UPDATENOW);
 				break;
+/*
 			case IDM_PAN_LEFT:
 				g_state.originShift.x -= 10; // pixel
 				RedrawWindow(hWnd, NULL, NULL, RDW_ERASE | RDW_INVALIDATE | RDW_UPDATENOW);
@@ -191,6 +222,7 @@ LRESULT CALLBACK WndProc(HWND hWnd, UINT message, WPARAM wParam, LPARAM lParam)
 				g_state.originShift.y += 10; // pixel
 				RedrawWindow(hWnd, NULL, NULL, RDW_ERASE | RDW_INVALIDATE | RDW_UPDATENOW);
 				break;
+*/
 			default:
 				return DefWindowProc(hWnd, message, wParam, lParam);
 			}
@@ -241,9 +273,18 @@ LRESULT CALLBACK WndProc(HWND hWnd, UINT message, WPARAM wParam, LPARAM lParam)
 				}
 			}
 
+			// convert world transform from logical (1/100 mm) to device units (pixels)
 			LPtoDP(hdc, &viewPortOriginOffset, 1);
-			viewPortOriginOffset.x += g_state.originShift.x;
-			viewPortOriginOffset.y += g_state.originShift.y;
+
+			// center page if dimension fits into view, operate in device units (pixels) from here on
+			if (g_state.clientRect.right > g_state.pagePixelSize.x) {
+				viewPortOriginOffset.x += (g_state.clientRect.right - g_state.pagePixelSize.x) / 2;
+			}
+
+			if (g_state.clientRect.bottom > g_state.pagePixelSize.y) {
+				viewPortOriginOffset.y += (g_state.clientRect.bottom - g_state.pagePixelSize.y) / 2;
+			}
+
 			if (!SetViewportOrgEx(hdc, viewPortOriginOffset.x, viewPortOriginOffset.y, NULL)) {
 				throw std::runtime_error("Could not set viewport origin");
 			}
@@ -271,6 +312,9 @@ LRESULT CALLBACK WndProc(HWND hWnd, UINT message, WPARAM wParam, LPARAM lParam)
 			PerformZoom(hWnd, delta > 0);
 		}
 		break;
+	case WM_SIZE:
+		GetClientRect(hWnd, &g_state.clientRect);
+		return 0;
 	case WM_DESTROY:
 		PostQuitMessage(0);
 		break;

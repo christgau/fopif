@@ -70,12 +70,12 @@ int FOPIFPRINTDLL_API fopIfPrintFileA(LPCSTR lpFileName, HDC hdc)
 
 int FOPIFPRINTDLL_API fopIfPrintFileW(LPWSTR lpFileName, HDC hdc)
 {
-	FopIfRenderer renderer;
+	fopif::Renderer renderer;
 
 	try {
 		renderer.setImageBasePath(imgBaseFilePath);
 		renderer.setFileSource(lpFileName);
-		renderer.renderPage(FopIfRenderSAXHandler::ALLPAGES, hdc);
+		renderer.renderPage(RenderSAXHandler::ALLPAGES, hdc);
 	} catch (...) {
 		return -1;
 	}
