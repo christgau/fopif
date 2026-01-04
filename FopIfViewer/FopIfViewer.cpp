@@ -6,6 +6,7 @@
 #include <windows.h>
 #include <tchar.h>
 #include <commdlg.h>
+#include <shellapi.h>
 
 #include <stdlib.h>
 
@@ -17,6 +18,7 @@
 #include "FopIfRenderer.h"
 
 constexpr size_t MAX_LOADSTRING = 100;
+constexpr auto APP_MAINWINDOW_TITLE = _T("FopIfViewer");
 
 /* global variables */
 HINSTANCE hInst;
@@ -40,7 +42,7 @@ struct {
 } g_state;
 
 
-void PerformZoom(HWND hWnd);
+static bool LoadFopIfFile(LPCWSTR lpcwsFilename);
 static void SetCurrentPage(int pageNumber);
 static void PerformScroll(const HWND hWnd, const int direction, const WPARAM wParam, LONG& position, const LONG maxPosition);
 static void PerformZoom(HWND hWnd, bool zoomIn);
@@ -90,15 +92,18 @@ int APIENTRY wWinMain(_In_ HINSTANCE hInstance,
 	}
 
 	g_state.renderer = new fopif::Renderer();
-	g_state.renderer->setFileSource(_T("F:\\temp\\example.if"));
-
 	g_state.hMainWnd = CreateWindowW(szWindowClass, szTitle, WS_OVERLAPPEDWINDOW | WS_VSCROLL | WS_HSCROLL,
 		CW_USEDEFAULT, 0, CW_USEDEFAULT, 0, nullptr, nullptr, hInstance, nullptr);
 	if (!g_state.hMainWnd) {
 		return FALSE;
 	}
 
-	SetCurrentPage(0);
+	int nArgs = 0;
+	const LPWSTR *szArglist = CommandLineToArgvW(GetCommandLineW(), &nArgs);
+	if (szArglist != nullptr && nArgs > 1) {
+		LoadFopIfFile(szArglist[1]);
+		SetCurrentPage(0);
+	}
 
 	ShowWindow(g_state.hMainWnd, nCmdShow);
 	UpdateWindow(g_state.hMainWnd);
@@ -256,6 +261,22 @@ static void PerformScroll(const HWND hWnd, const int direction, const WPARAM wPa
 	SetScrollInfo(hWnd, direction, &si, TRUE);
 }
 
+static bool LoadFopIfFile(LPCWSTR lpcwsFilename)
+{
+	try {
+	g_state.renderer->setFileSource(lpcwsFilename);
+	std::filesystem::path filePath(lpcwsFilename);
+	std::wstring baseFileName(filePath.filename());
+	std::wstring title = std::format(_T("{} [{} / {} pages]"), APP_MAINWINDOW_TITLE, baseFileName, g_state.renderer->getPageCount());
+	SetWindowTextW(g_state.hMainWnd, title.c_str());
+	} catch (const std::exception& ex) {
+		MessageBoxA(g_state.hMainWnd, ex.what(), "Error loading FOP IF file", MB_ICONERROR | MB_OK);
+		return false;
+	}
+
+	return true;
+}
+
 LRESULT CALLBACK WndProc(HWND hWnd, UINT message, WPARAM wParam, LPARAM lParam)
 {
 	switch (message) {
@@ -281,11 +302,7 @@ LRESULT CALLBACK WndProc(HWND hWnd, UINT message, WPARAM wParam, LPARAM lParam)
 					ofn.lpstrTitle = L"Open file";
 
 					if (GetOpenFileNameW(&ofn)) {
-						g_state.renderer->setFileSource(szFile);
-						std::filesystem::path filePath(szFile);
-						std::wstring baseFileName(filePath.filename());
-						std::wstring title = std::format(_T("{} / {} pages"), baseFileName, g_state.renderer->getPageCount());
-						SetWindowTextW(hWnd, title.c_str());
+						LoadFopIfFile(szFile);
 					}
 				}
 				break;
