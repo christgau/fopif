@@ -29,11 +29,19 @@
 #define IDM_VIEW_ROTATELEFT             32815
 #define IDM_VIEW_ROTATE_LEFT            32819
 #define IDM_PAN_LEFT                    32824
+#define IDM_VIEW_SCROLL_LEFT            32824
 #define IDM_PAN_RIGHT                   32825
+#define IDM_VIEW_SCROLL_RIGHT           32825
 #define IDM_PAN_UP                      32829
+#define IDM_VIEW_SCROLL_UP              32829
 #define IDM_PAN_DOWN                    32830
+#define IDM_VIEW_SCROLL_DOWN            32830
 #define IDM_VIEW_DEBUG_PLUS             32831
 #define IDM_VIEW_DEBUG_MINUS            32832
+#define IDM_VIEW_SCROLL_TOP             32833
+#define IDM_VIEW_SCROLL_BOTTOM          32834
+#define IDM_VIEW_SCROLL_PAGE_UP         32836
+#define IDM_VIEW_SCROLL_PAGE_DOWN       32837
 #define IDC_STATIC                      -1
 
 // Next default values for new objects
@@ -42,7 +50,7 @@
 #ifndef APSTUDIO_READONLY_SYMBOLS
 #define _APS_NO_MFC                     1
 #define _APS_NEXT_RESOURCE_VALUE        129
-#define _APS_NEXT_COMMAND_VALUE         32833
+#define _APS_NEXT_COMMAND_VALUE         32839
 #define _APS_NEXT_CONTROL_VALUE         1000
 #define _APS_NEXT_SYMED_VALUE           110
 #endif

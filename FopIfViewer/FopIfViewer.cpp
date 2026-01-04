@@ -1,6 +1,7 @@
 #include <targetver.h>
 
 #define WIN32_LEAN_AND_MEAN
+#define NOMINMAX
 
 #include <windows.h>
 #include <tchar.h>
@@ -8,6 +9,7 @@
 
 #include <stdlib.h>
 
+#include <algorithm>
 #include <filesystem>
 #include <format>
 
@@ -26,8 +28,10 @@ struct {
 	unsigned milliScale = 1000;
 	// rotation in multiples of 90 degrees
 	unsigned short rotation = 0;
-	// Manual shift of the viewport origin
-	POINT originShift = { 0, 0 };
+	// Scroll position of the viewport origin
+	POINT originScroll = { 0, 0 };
+	// Maximum scroll position
+	POINT scrollMax = { 0, 0 };
 	// current page pixel size
 	POINT pagePixelSize = { 0, 0 };
 	// main window handle and client rect
@@ -37,7 +41,10 @@ struct {
 
 
 void PerformZoom(HWND hWnd);
+static void PerformScroll(const HWND hWnd, const int direction, const WPARAM wParam, LONG& position, const LONG maxPosition);
 static void PerformZoom(HWND hWnd, bool zoomIn);
+static void PostProcessZoomChange(HWND hWnd);
+static void UpdateScrollbarInfos();
 static void UpdateVisualPagePixelSize();
 
 LRESULT CALLBACK WndProc(HWND, UINT, WPARAM, LPARAM);
@@ -147,8 +154,94 @@ static void PerformZoom(HWND hWnd, bool zoomIn)
 		}
 	}
 
+	PostProcessZoomChange(hWnd);
+}
+
+static void PostProcessZoomChange(HWND hWnd)
+{
 	UpdateVisualPagePixelSize();
+	UpdateScrollbarInfos();
 	RedrawWindow(hWnd, NULL, NULL, RDW_ERASE | RDW_INVALIDATE | RDW_UPDATENOW);
+}
+
+static void UpdateScrollbarInfos()
+{
+	g_state.scrollMax.x = std::max(g_state.pagePixelSize.x - std::abs(g_state.clientRect.right - g_state.clientRect.left), 0L);
+	g_state.originScroll.x = std::min(g_state.originScroll.x, g_state.scrollMax.x);
+
+	SCROLLINFO hsi{
+		.cbSize = sizeof(SCROLLINFO),
+		.fMask = SIF_RANGE | SIF_PAGE | SIF_POS,
+		.nMin = 0,
+		.nMax = g_state.pagePixelSize.x,
+		.nPage = static_cast<UINT>(std::abs(g_state.clientRect.right - g_state.clientRect.left)),
+		.nPos = g_state.originScroll.x,
+	};
+
+	SetScrollInfo(g_state.hMainWnd, SB_HORZ, &hsi, TRUE);
+
+	g_state.scrollMax.y = std::max(g_state.pagePixelSize.y - std::abs(g_state.clientRect.bottom - g_state.clientRect.top), 0L);
+	g_state.originScroll.y = std::min(g_state.originScroll.y, g_state.scrollMax.y);
+	SCROLLINFO vsi {
+		.cbSize = sizeof(SCROLLINFO),
+		.fMask = SIF_RANGE | SIF_PAGE | SIF_POS,
+		.nMin = 0,
+		.nMax = g_state.pagePixelSize.y,
+		.nPage = static_cast<UINT>(std::abs(g_state.clientRect.bottom - g_state.clientRect.top)),
+		.nPos = g_state.originScroll.y,
+	};
+	SetScrollInfo(g_state.hMainWnd, SB_VERT, &vsi, TRUE);
+}
+
+static void PerformScroll(const HWND hWnd, const int direction, const WPARAM wParam, LONG& position, const LONG maxPosition)
+{
+	SCROLLINFO si;
+	ZeroMemory(&si, sizeof(SCROLLINFO));
+	si.cbSize = sizeof(SCROLLINFO);
+	si.fMask = SIF_ALL;
+
+	if (!GetScrollInfo(hWnd, direction, &si))
+		return;
+
+	LONG newPos = position;
+	switch (LOWORD(wParam)) {
+		case SB_LINEUP: // equals SB_LINELEFT
+			newPos -= std::max(static_cast<LONG>(si.nPage) / 10L, 10L);
+			break;
+		case SB_LINEDOWN: // equals SB_LINERIGHT
+			newPos += std::max(static_cast<LONG>(si.nPage) / 10L, 10L);
+			break;
+		case SB_PAGEUP: // equals SB_PAGELEFT
+			newPos -= si.nPage;
+			break;
+		case SB_PAGEDOWN: // equals SB_PAGERIGHT
+			newPos += si.nPage;
+			break;
+		case SB_THUMBTRACK:
+		case SB_THUMBPOSITION:
+			newPos = si.nTrackPos;
+			break;
+		case SB_TOP: // equals SB_LEFT
+			newPos = si.nMin;
+			break;
+		case SB_BOTTOM: // equals SB_RIGHT
+			newPos = si.nMax;
+			break;
+	}
+
+	newPos = std::min(std::max(0L, newPos), maxPosition);
+	if (newPos == position)
+		return;
+
+	LONG delta = newPos - position;
+	position = newPos;
+	ScrollWindowEx(hWnd, direction == SB_HORZ ? -delta : 0, direction == SB_VERT ? -delta : 0,
+		NULL, NULL, NULL, NULL, SW_INVALIDATE);
+	UpdateWindow(hWnd);
+
+	si.fMask = SIF_POS;
+	si.nPos = position;
+	SetScrollInfo(hWnd, direction, &si, TRUE);
 }
 
 LRESULT CALLBACK WndProc(HWND hWnd, UINT message, WPARAM wParam, LPARAM lParam)
@@ -189,7 +282,7 @@ LRESULT CALLBACK WndProc(HWND hWnd, UINT message, WPARAM wParam, LPARAM lParam)
 				break;
 			case IDM_VIEW_ZOOM_RESET:
 				g_state.milliScale = 1000;
-				RedrawWindow(hWnd, NULL, NULL, RDW_ERASE | RDW_INVALIDATE | RDW_UPDATENOW);
+				PostProcessZoomChange(hWnd);
 				break;
 			case IDM_VIEW_ZOOM_IN:
 				PerformZoom(hWnd, true);
@@ -199,30 +292,34 @@ LRESULT CALLBACK WndProc(HWND hWnd, UINT message, WPARAM wParam, LPARAM lParam)
 				break;
 			case IDM_VIEW_ROTATE_RIGHT:
 				g_state.rotation = (g_state.rotation + 1) % 4;
+				UpdateVisualPagePixelSize();
+				UpdateScrollbarInfos();
 				RedrawWindow(hWnd, NULL, NULL, RDW_ERASE | RDW_INVALIDATE | RDW_UPDATENOW);
 				break;
 			case IDM_VIEW_ROTATE_LEFT:
 				g_state.rotation = (g_state.rotation + 4 - 1) % 4;
+				UpdateVisualPagePixelSize();
+				UpdateScrollbarInfos();
 				RedrawWindow(hWnd, NULL, NULL, RDW_ERASE | RDW_INVALIDATE | RDW_UPDATENOW);
 				break;
-/*
-			case IDM_PAN_LEFT:
-				g_state.originShift.x -= 10; // pixel
-				RedrawWindow(hWnd, NULL, NULL, RDW_ERASE | RDW_INVALIDATE | RDW_UPDATENOW);
+			// Vertical scrolling
+			case IDM_VIEW_SCROLL_UP:
+			case IDM_VIEW_SCROLL_DOWN:
+				PostMessage(hWnd, WM_VSCROLL, WPARAM(wmId == IDM_VIEW_SCROLL_UP ? SB_LINEUP : SB_LINEDOWN), 0);
 				break;
-			case IDM_PAN_RIGHT:
-				g_state.originShift.x += 10; // pixel
-				RedrawWindow(hWnd, NULL, NULL, RDW_ERASE | RDW_INVALIDATE | RDW_UPDATENOW);
+			case IDM_VIEW_SCROLL_PAGE_UP:
+			case IDM_VIEW_SCROLL_PAGE_DOWN:
+				PostMessage(hWnd, WM_VSCROLL, WPARAM(wmId == IDM_VIEW_SCROLL_PAGE_UP ? SB_PAGEUP : SB_PAGEDOWN), 0);
 				break;
-			case IDM_PAN_UP:
-				g_state.originShift.y -= 10; // pixel
-				RedrawWindow(hWnd, NULL, NULL, RDW_ERASE | RDW_INVALIDATE | RDW_UPDATENOW);
+			case IDM_VIEW_SCROLL_TOP:
+			case IDM_VIEW_SCROLL_BOTTOM:
+				PostMessage(hWnd, WM_VSCROLL, WPARAM(wmId == IDM_VIEW_SCROLL_TOP ? SB_TOP : SB_BOTTOM), 0);
 				break;
-			case IDM_PAN_DOWN:
-				g_state.originShift.y += 10; // pixel
-				RedrawWindow(hWnd, NULL, NULL, RDW_ERASE | RDW_INVALIDATE | RDW_UPDATENOW);
+			// Horizontal scrolling
+			case IDM_VIEW_SCROLL_LEFT:
+			case IDM_VIEW_SCROLL_RIGHT:
+				PostMessage(hWnd, WM_HSCROLL, WPARAM(wmId == IDM_VIEW_SCROLL_LEFT ? SB_LINELEFT : SB_LINERIGHT), 0);
 				break;
-*/
 			default:
 				return DefWindowProc(hWnd, message, wParam, lParam);
 			}
@@ -285,6 +382,10 @@ LRESULT CALLBACK WndProc(HWND hWnd, UINT message, WPARAM wParam, LPARAM lParam)
 				viewPortOriginOffset.y += (g_state.clientRect.bottom - g_state.pagePixelSize.y) / 2;
 			}
 
+			// apply scroll offset
+			viewPortOriginOffset.x -= g_state.originScroll.x;
+			viewPortOriginOffset.y -= g_state.originScroll.y;	
+
 			if (!SetViewportOrgEx(hdc, viewPortOriginOffset.x, viewPortOriginOffset.y, NULL)) {
 				throw std::runtime_error("Could not set viewport origin");
 			}
@@ -307,13 +408,27 @@ LRESULT CALLBACK WndProc(HWND hWnd, UINT message, WPARAM wParam, LPARAM lParam)
 		}
 		break;
 	case WM_MOUSEWHEEL:
-		if (GET_KEYSTATE_WPARAM(wParam) == MK_CONTROL) {
+		{
 			const SHORT delta = GET_WHEEL_DELTA_WPARAM(wParam);
+		
+		if (GET_KEYSTATE_WPARAM(wParam) == MK_CONTROL) {
 			PerformZoom(hWnd, delta > 0);
+			} if (GET_KEYSTATE_WPARAM(wParam) == MK_SHIFT) {
+				PostMessage(hWnd, WM_HSCROLL, WPARAM(delta > 0 ? SB_LINELEFT : SB_LINERIGHT), 0);
+			} else if (GET_KEYSTATE_WPARAM(wParam) == 0) {
+				PostMessage(hWnd, WM_VSCROLL, WPARAM(delta > 0 ? SB_LINEUP : SB_LINEDOWN), 0);
+			}
 		}
+		break;
+	case WM_HSCROLL:
+		PerformScroll(hWnd, SB_HORZ, wParam, g_state.originScroll.x, g_state.scrollMax.x);
+		break;
+	case WM_VSCROLL:
+		PerformScroll(hWnd, SB_VERT, wParam, g_state.originScroll.y, g_state.scrollMax.y);
 		break;
 	case WM_SIZE:
 		GetClientRect(hWnd, &g_state.clientRect);
+		UpdateScrollbarInfos();
 		return 0;
 	case WM_DESTROY:
 		PostQuitMessage(0);
