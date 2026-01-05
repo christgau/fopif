@@ -372,6 +372,11 @@ LRESULT CALLBACK WndProc(HWND hWnd, UINT message, WPARAM wParam, LPARAM lParam)
 			PAINTSTRUCT ps;
 			HDC hdc = BeginPaint(hWnd, &ps);
 
+			if (g_state.renderer == nullptr || g_state.renderer->getPageCount() == 0) {
+				EndPaint(hWnd, &ps);
+				break;
+			}
+
 			POINT pageSize = g_state.renderer->getPageSize(g_state.currentPage);
 			RECT renderRect = { 0, 0, pageSize.x, pageSize.y };
 			XFORM zoom{	.eM11 = g_state.milliScale / 1000.0f, .eM22 = g_state.milliScale / 1000.0f };    
