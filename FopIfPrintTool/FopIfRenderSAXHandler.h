@@ -170,7 +170,8 @@ private:
 	double textWordSpacing;
 	double textLetterSpacing;
 
-	/* viewport stuff */
+	/* viewport and page size stuff */
+	POINT currentPageSize;
 	typedef struct viewChange {
 		bool setOrigin;
 		POINT origin;
@@ -209,7 +210,9 @@ private:
 
 	/* check if the current page should be rendered */
 	bool hasToRenderCurrentPage() noexcept;
-	bool isPrinting() const { return (renderPageNumber == fopif::RenderSAXHandler::ALLPAGES); };
+	bool isPrinting() const {
+		return GetDeviceCaps(renderDC, TECHNOLOGY) == DT_RASPRINTER;
+	};
 };
 
 } // namespace fopif

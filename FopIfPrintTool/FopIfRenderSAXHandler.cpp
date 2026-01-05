@@ -513,19 +513,32 @@ void RenderSAXHandler::processPageStart(ISAXAttributes *attrs)
 	if (currentPage != renderPageNumber && renderPageNumber != RenderSAXHandler::ALLPAGES)
 		return;
 
-	/* when printing all pages to printer DC, start a new page   */
-	if (isPrinting())
-	{
+	/* when printing to printer DC, start a new page and move origin to bottom left  (see below)*/
+	if (isPrinting()) {
 		savedDC = SaveDC(renderDC);
 		StartPage(renderDC);
 	}
 
+	currentPageSize.x = getIntAttributeValue(attrs, FOP_SIZE_ATTR_WIDTH.data());
+	currentPageSize.y = getIntAttributeValue(attrs, FOP_SIZE_ATTR_HEIGHT.data());
+
 	/* perform initial operations on the page */
-	SetMapMode(renderDC, MM_HIENGLISH);
-	SetTextAlign(renderDC, TA_BASELINE);
+	if (!SetMapMode(renderDC, MM_HIENGLISH))
+		throw std::runtime_error("Could not set map mode to MM_HIENGLISH");
+	if (SetTextAlign(renderDC, TA_BASELINE) == GDI_ERROR)
+		throw std::runtime_error("Could not set text align to TA_BASELINE");
+
 	SetBkMode(renderDC, TRANSPARENT);
 	SetTextColor(renderDC, RGB(0, 0, 0));
 	updateFont();
+
+	if (isPrinting()) {
+		// Move origin (in device units) down to lower left of page
+		const int pxSizeY = GetDeviceCaps(renderDC, PHYSICALHEIGHT);
+		if (!SetViewportOrgEx(renderDC, 0, pxSizeY, NULL)) {
+			throw std::runtime_error("Could not set viewport origin for new page!");
+		}
+	}
 }
 
 
@@ -611,6 +624,13 @@ void RenderSAXHandler::processViewportStart(ISAXAttributes *attrs)
 				extractDualNumericParams(token, x, y);
 				pt.x = static_cast<long>(x * 1.0f / MILLIPOINT_TO_HUNDERDTH_INCH);
 				pt.y = static_cast<long>(-y * 1.0f / MILLIPOINT_TO_HUNDERDTH_INCH);
+
+				if (viewChanges.empty()) {
+					// Move origin into upper left corner of the page (plus the translation)
+					// for viewports at the top level
+					pt.y += currentPageSize.y / MILLIPOINT_TO_HUNDERDTH_INCH;
+				}
+
 				LPtoDP(renderDC, &pt, 1);
 
 				SetViewportOrgEx(renderDC, pt.x, pt.y, NULL);
