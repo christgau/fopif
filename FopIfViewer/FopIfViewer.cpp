@@ -287,7 +287,7 @@ static void PerformScroll(const HWND hWnd, const int direction, const WPARAM wPa
 			break;
 	}
 
-	newPos = std::min(std::max(0L, newPos), maxPosition);
+	newPos = std::clamp(newPos, 0L, maxPosition);
 	if (newPos == position)
 		return;
 
