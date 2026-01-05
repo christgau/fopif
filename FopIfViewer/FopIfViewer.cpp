@@ -14,6 +14,7 @@
 #include <array>
 #include <filesystem>
 #include <format>
+#include <vector>
 
 #include "FopIfViewer.h"
 #include "FopIfRenderer.h"
@@ -43,6 +44,8 @@ struct {
 	// main window handle and client rect
 	HWND hMainWnd = NULL;
 	RECT clientRect = { 0, 0 };
+	// Page render cache
+	std::vector<HENHMETAFILE> pageRenderCache;
 } g_state;
 
 
@@ -136,10 +139,16 @@ static void SetCurrentPage(int pageNumber)
 
 	g_state.currentPage = pageNumber;
 	UpdateVisualPagePixelSize();
-	UpdateScrollbarInfos();
 
-	RedrawWindow(g_state.hMainWnd, NULL, NULL, RDW_ERASE | RDW_INVALIDATE | RDW_UPDATENOW);
-}
+	if (g_state.pageRenderCache.at(g_state.currentPage) == NULL) {
+		// Render page into cache
+		const POINT pageSize = g_state.renderer->getPageSize(g_state.currentPage);
+		const RECT pageRect = { 0, 0, pageSize.x, pageSize.y };
+		const HDC hdcMeta = CreateEnhMetaFileW(NULL, NULL, &pageRect, NULL);
+		g_state.renderer->renderPage(g_state.currentPage, hdcMeta);
+		const HENHMETAFILE hemf = CloseEnhMetaFile(hdcMeta);
+		g_state.pageRenderCache.at(g_state.currentPage) = hemf;
+	}
 
 	ApplyZoomMode(g_state.hMainWnd);
 }
@@ -219,7 +228,6 @@ static void UpdateScrollbarInfos()
 {
 	g_state.scrollMax.x = std::max(g_state.pagePixelSize.x - std::abs(g_state.clientRect.right - g_state.clientRect.left), 0L);
 	g_state.originScroll.x = std::min(g_state.originScroll.x, g_state.scrollMax.x);
-
 	SCROLLINFO hsi{
 		.cbSize = sizeof(SCROLLINFO),
 		.fMask = SIF_RANGE | SIF_PAGE | SIF_POS,
@@ -228,7 +236,6 @@ static void UpdateScrollbarInfos()
 		.nPage = static_cast<UINT>(std::abs(g_state.clientRect.right - g_state.clientRect.left)),
 		.nPos = g_state.originScroll.x,
 	};
-
 	SetScrollInfo(g_state.hMainWnd, SB_HORZ, &hsi, TRUE);
 
 	g_state.scrollMax.y = std::max(g_state.pagePixelSize.y - std::abs(g_state.clientRect.bottom - g_state.clientRect.top), 0L);
@@ -298,11 +305,22 @@ static void PerformScroll(const HWND hWnd, const int direction, const WPARAM wPa
 static bool LoadFopIfFile(LPCWSTR lpcwsFilename)
 {
 	try {
+		// Clear render cache
+		for (const HENHMETAFILE &hemf: g_state.pageRenderCache) {
+			DeleteEnhMetaFile(hemf);
+		}
+		g_state.pageRenderCache.clear();
+
+		// Load new file
 	g_state.renderer->setFileSource(lpcwsFilename);
 	std::filesystem::path filePath(lpcwsFilename);
 	std::wstring baseFileName(filePath.filename());
 	std::wstring title = std::format(_T("{} [{} / {} pages]"), APP_MAINWINDOW_TITLE, baseFileName, g_state.renderer->getPageCount());
 	SetWindowTextW(g_state.hMainWnd, title.c_str());
+
+		for (int i = 0; i < g_state.renderer->getPageCount(); ++i) {
+			g_state.pageRenderCache.push_back(NULL);
+		}
 	} catch (const std::exception& ex) {
 		MessageBoxA(g_state.hMainWnd, ex.what(), "Error loading FOP IF file", MB_ICONERROR | MB_OK);
 		return false;
@@ -437,28 +455,31 @@ LRESULT CALLBACK WndProc(HWND hWnd, UINT message, WPARAM wParam, LPARAM lParam)
 				throw std::runtime_error("Could not set world transform");
 			}
 
-			POINT viewPortOriginOffset = { 0, 0 };
+			POINT viewPortOriginOffset = { 0, -renderRect.bottom };
 
 			if (g_state.rotation > 0) {
 				XFORM rotate = { 0 };
 
 				// The eM11, eM12, eM21, and eM22 members of XFORM specify respectively, the 
 				// cosine, sine, negative sine, and cosine of the angle of rotation.
-				if (g_state.rotation == 1) {
+				if (g_state.rotation == 3) {
+					// 90 degrees right
 					rotate.eM12 = 1.0f;
 					rotate.eM21 = -1.0f;
 					viewPortOriginOffset.x = -renderRect.right;
-					viewPortOriginOffset.y = 0;
+					viewPortOriginOffset.y = -renderRect.bottom;
 				} else if (g_state.rotation == 2) {
+					// 180 degrees
 					rotate.eM11 = -1.0f;
 					rotate.eM22 = -1.0f;
 					viewPortOriginOffset.x = -renderRect.right;
-					viewPortOriginOffset.y = +renderRect.bottom;
-				} else if (g_state.rotation == 3) {
+					viewPortOriginOffset.y = 0;
+				} else if (g_state.rotation == 1) {
+					// 270 degrees
 					rotate.eM12 = -1.0f;
 					rotate.eM21 = 1.0f;
 					viewPortOriginOffset.x = 0;
-					viewPortOriginOffset.y = renderRect.bottom;
+					viewPortOriginOffset.y = 0;
 				}
 
 				if (!ModifyWorldTransform(hdc, &rotate, MWT_LEFTMULTIPLY)) {
@@ -485,20 +506,42 @@ LRESULT CALLBACK WndProc(HWND hWnd, UINT message, WPARAM wParam, LPARAM lParam)
 			if (!SetViewportOrgEx(hdc, viewPortOriginOffset.x, viewPortOriginOffset.y, NULL)) {
 				throw std::runtime_error("Could not set viewport origin");
 			}
-			Rectangle(hdc, renderRect.left, renderRect.top, renderRect.right, -renderRect.bottom);
+			Rectangle(hdc, renderRect.left, renderRect.top, renderRect.right, renderRect.bottom);
 
-			g_state.renderer->renderPage(g_state.currentPage, hdc);
+			constexpr bool useRenderCache = true;
+			if (useRenderCache) {
+				// Render cached page content (move page rectangle to origin = top left corner)
+				std::swap(renderRect.top, renderRect.bottom);
+				OffsetRect(&renderRect, 0, -pageSize.y);
+				if (!PlayEnhMetaFile(hdc, g_state.pageRenderCache.at(g_state.currentPage), &renderRect)) {
+					throw std::runtime_error("Could not render page from cache");
+				}
+			} else {
+				// For debugging: render directly from renderer each time
+				g_state.renderer->renderPage(g_state.currentPage, hdc);
+			}
 
-			/* draw coordinate marker */
-			SetBkMode(hdc, TRANSPARENT);
-			SelectObject(hdc, GetStockObject(DC_PEN));
-			SetDCPenColor(hdc, RGB(255, 0, 0));
-			MoveToEx(hdc, -2 * 72, 0, NULL); LineTo(hdc, 2 * 72, 0);
-			SetDCPenColor(hdc, RGB(0, 0, 255));
-			MoveToEx(hdc, 0, -2 * 72, NULL); LineTo(hdc, 0, 2 * 72);
-			SetDCPenColor(hdc, RGB(0, 255, 0));
-			SelectObject(hdc, GetStockObject(HOLLOW_BRUSH));
-			Ellipse(hdc, -72, 72, 72, -72);
+			constexpr bool debugDraw = false;
+			if (debugDraw) {
+				// draw origin marker
+				SetBkMode(hdc, TRANSPARENT);
+				SelectObject(hdc, GetStockObject(DC_PEN));
+				SetDCPenColor(hdc, RGB(255, 0, 0));
+				MoveToEx(hdc, -2 * 72, 0, NULL); LineTo(hdc, 2 * 72, 0);
+				SetDCPenColor(hdc, RGB(0, 0, 255));
+				MoveToEx(hdc, 0, -2 * 72, NULL); LineTo(hdc, 0, 2 * 72);
+				SetDCPenColor(hdc, RGB(0, 255, 0));
+				SelectObject(hdc, GetStockObject(HOLLOW_BRUSH));
+				Ellipse(hdc, -72, 72, 72, -72);
+
+				// draw axes
+				SetDCPenColor(hdc, RGB(255, 0, 255));
+				MoveToEx(hdc, 0, 0, NULL); LineTo(hdc, 2000, 0);
+				TextOut(hdc, 2000, 0, _T("x"), 1);
+				SetDCPenColor(hdc, RGB(255, 0, 0));
+				MoveToEx(hdc, 0, 0, NULL); LineTo(hdc, 0, 2000);
+				TextOut(hdc, 0, 2000, _T("y"), 1);
+			}
 
 			EndPaint(hWnd, &ps);
 		}
