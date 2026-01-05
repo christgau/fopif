@@ -20,7 +20,6 @@
 #include "FopIfRenderer.h"
 
 constexpr size_t MAX_LOADSTRING = 100;
-constexpr auto APP_MAINWINDOW_TITLE = _T("FopIfViewer");
 
 /* global variables */
 HINSTANCE hInst;
@@ -44,8 +43,11 @@ struct {
 	// main window handle and client rect
 	HWND hMainWnd = NULL;
 	RECT clientRect = { 0, 0 };
+	WCHAR appTitle[MAX_LOADSTRING];
 	// Page render cache
 	std::vector<HENHMETAFILE> pageRenderCache;
+	// Filename of the opened file
+	std::wstring baseFileName;
 } g_state;
 
 
@@ -57,6 +59,7 @@ static void PerformZoom(HWND hWnd, bool zoomIn);
 static void PostProcessZoomChange(HWND hWnd);
 static void UpdateScrollbarInfos();
 static void UpdateVisualPagePixelSize();
+static void UpdateAppTitle();
 
 LRESULT CALLBACK WndProc(HWND, UINT, WPARAM, LPARAM);
 INT_PTR CALLBACK AboutDlgMain(HWND, UINT, WPARAM, LPARAM);
@@ -70,10 +73,9 @@ int APIENTRY wWinMain(_In_ HINSTANCE hInstance,
 	UNREFERENCED_PARAMETER(hPrevInstance);
 	UNREFERENCED_PARAMETER(lpCmdLine);
 
-	WCHAR szTitle[MAX_LOADSTRING];
 	WCHAR szWindowClass[MAX_LOADSTRING];
 
-	LoadStringW(hInstance, IDS_APP_TITLE, szTitle, MAX_LOADSTRING);
+	LoadStringW(hInstance, IDS_APP_TITLE, g_state.appTitle, MAX_LOADSTRING);
 	LoadStringW(hInstance, IDC_FOPIFVIEWER, szWindowClass, MAX_LOADSTRING);
 
 	WNDCLASSEXW wcex;
@@ -100,7 +102,7 @@ int APIENTRY wWinMain(_In_ HINSTANCE hInstance,
 	}
 
 	g_state.renderer = new fopif::Renderer();
-	g_state.hMainWnd = CreateWindowW(szWindowClass, szTitle, WS_OVERLAPPEDWINDOW | WS_VSCROLL | WS_HSCROLL,
+	g_state.hMainWnd = CreateWindowW(szWindowClass, g_state.appTitle, WS_OVERLAPPEDWINDOW | WS_VSCROLL | WS_HSCROLL,
 		CW_USEDEFAULT, 0, CW_USEDEFAULT, 0, nullptr, nullptr, hInstance, nullptr);
 	if (!g_state.hMainWnd) {
 		return FALSE;
@@ -151,6 +153,7 @@ static void SetCurrentPage(int pageNumber)
 	}
 
 	ApplyZoomMode(g_state.hMainWnd);
+	UpdateAppTitle();
 }
 
 static void UpdateVisualPagePixelSize()
@@ -171,6 +174,15 @@ static void UpdateVisualPagePixelSize()
 
 	g_state.pagePixelSize.x = static_cast<LONG>(g_state.unscaledPagePixelSize.x * (g_state.milliScale / 1000.0f));
 	g_state.pagePixelSize.y = static_cast<LONG>(g_state.unscaledPagePixelSize.y * (g_state.milliScale / 1000.0f));
+}
+
+void UpdateAppTitle()
+{
+	std::wstring title = std::format(_T("{} [{} / Page {}/{} Zoom {:g}%]"),
+		g_state.appTitle, g_state.baseFileName,
+		g_state.currentPage + 1, g_state.renderer->getPageCount(),
+		g_state.milliScale / 10.0f);
+	SetWindowTextW(g_state.hMainWnd, title.c_str());
 }
 
 static void PerformZoom(HWND hWnd, bool zoomIn)
@@ -221,6 +233,7 @@ static void PostProcessZoomChange(HWND hWnd)
 {
 	UpdateVisualPagePixelSize();
 	UpdateScrollbarInfos();
+	UpdateAppTitle();
 	RedrawWindow(hWnd, NULL, NULL, RDW_ERASE | RDW_INVALIDATE | RDW_UPDATENOW);
 }
 
@@ -314,9 +327,7 @@ static bool LoadFopIfFile(LPCWSTR lpcwsFilename)
 		// Load new file
 	g_state.renderer->setFileSource(lpcwsFilename);
 	std::filesystem::path filePath(lpcwsFilename);
-	std::wstring baseFileName(filePath.filename());
-	std::wstring title = std::format(_T("{} [{} / {} pages]"), APP_MAINWINDOW_TITLE, baseFileName, g_state.renderer->getPageCount());
-	SetWindowTextW(g_state.hMainWnd, title.c_str());
+		g_state.baseFileName = filePath.filename().wstring();
 
 		for (int i = 0; i < g_state.renderer->getPageCount(); ++i) {
 			g_state.pageRenderCache.push_back(NULL);
