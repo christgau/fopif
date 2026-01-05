@@ -458,9 +458,11 @@ LRESULT CALLBACK WndProc(HWND hWnd, UINT message, WPARAM wParam, LPARAM lParam)
 		{
 			const SHORT delta = GET_WHEEL_DELTA_WPARAM(wParam);
 		
-		if (GET_KEYSTATE_WPARAM(wParam) == MK_CONTROL) {
+			if (GetKeyState(VK_MENU) < 0) {
+				SetCurrentPage(g_state.currentPage + (delta > 0 ? -1 : 1));
+			} else if (GET_KEYSTATE_WPARAM(wParam) == MK_CONTROL) {
 			PerformZoom(hWnd, delta > 0);
-			} if (GET_KEYSTATE_WPARAM(wParam) == MK_SHIFT) {
+			} else if (GET_KEYSTATE_WPARAM(wParam) == MK_SHIFT) {
 				PostMessage(hWnd, WM_HSCROLL, WPARAM(delta > 0 ? SB_LINELEFT : SB_LINERIGHT), 0);
 			} else if (GET_KEYSTATE_WPARAM(wParam) == 0) {
 				PostMessage(hWnd, WM_VSCROLL, WPARAM(delta > 0 ? SB_LINEUP : SB_LINEDOWN), 0);
