@@ -11,6 +11,7 @@
 #include <stdlib.h>
 
 #include <algorithm>
+#include <array>
 #include <filesystem>
 #include <format>
 
@@ -28,20 +29,24 @@ struct {
 	int currentPage = 0;
 	// zoom factor in milli-units (1000 = 1.0)
 	unsigned milliScale = 1000;
+	// Zoom mode
+	enum { ZOOMMODE_DEFAULT, ZOOMMODE_FITBEST, ZOOMMODE_FITWIDTH } zoomMode = ZOOMMODE_DEFAULT;
 	// rotation in multiples of 90 degrees
 	unsigned short rotation = 0;
 	// Scroll position of the viewport origin
 	POINT originScroll = { 0, 0 };
 	// Maximum scroll position
 	POINT scrollMax = { 0, 0 };
-	// current page pixel size
+	// Page pixel sizes
 	POINT pagePixelSize = { 0, 0 };
+	POINT unscaledPagePixelSize = { 0, 0 };
 	// main window handle and client rect
 	HWND hMainWnd = NULL;
 	RECT clientRect = { 0, 0 };
 } g_state;
 
 
+static void ApplyZoomMode(const HWND hWnd);
 static bool LoadFopIfFile(LPCWSTR lpcwsFilename);
 static void SetCurrentPage(int pageNumber);
 static void PerformScroll(const HWND hWnd, const int direction, const WPARAM wParam, LONG& position, const LONG maxPosition);
@@ -136,42 +141,71 @@ static void SetCurrentPage(int pageNumber)
 	RedrawWindow(g_state.hMainWnd, NULL, NULL, RDW_ERASE | RDW_INVALIDATE | RDW_UPDATENOW);
 }
 
+	ApplyZoomMode(g_state.hMainWnd);
+}
+
 static void UpdateVisualPagePixelSize()
 {
-	POINT pageSize = g_state.renderer->getPageSize(g_state.currentPage);
-	g_state.pagePixelSize.x = static_cast<LONG>(pageSize.x * (g_state.milliScale / 1000.0f));
-	g_state.pagePixelSize.y = static_cast<LONG>(pageSize.y * (g_state.milliScale / 1000.0f));
+	g_state.unscaledPagePixelSize = g_state.renderer->getPageSize(g_state.currentPage);
 
 	if (g_state.rotation % 2 == 1) {
-		std::swap(g_state.pagePixelSize.x, g_state.pagePixelSize.y);
+		std::swap(g_state.unscaledPagePixelSize.x, g_state.unscaledPagePixelSize.y);
 	}
 
 	const HDC dc = GetDC(g_state.hMainWnd);
 
 	SetMapMode(dc, MM_HIMETRIC);
-	LPtoDP(dc, &g_state.pagePixelSize, 1);
+	LPtoDP(dc, &g_state.unscaledPagePixelSize, 1);
 
-	g_state.pagePixelSize.x = std::abs(g_state.pagePixelSize.x);
-	g_state.pagePixelSize.y = std::abs(g_state.pagePixelSize.y);
+	g_state.unscaledPagePixelSize.x = std::abs(g_state.unscaledPagePixelSize.x);
+	g_state.unscaledPagePixelSize.y = std::abs(g_state.unscaledPagePixelSize.y);
+
+	g_state.pagePixelSize.x = static_cast<LONG>(g_state.unscaledPagePixelSize.x * (g_state.milliScale / 1000.0f));
+	g_state.pagePixelSize.y = static_cast<LONG>(g_state.unscaledPagePixelSize.y * (g_state.milliScale / 1000.0f));
 }
 
 static void PerformZoom(HWND hWnd, bool zoomIn)
 {
-	if (zoomIn) {
-		if (g_state.milliScale < 32000) {
-			g_state.milliScale *= 2;
-		}
-	} else {
-		if (g_state.milliScale > 1000) {
-			g_state.milliScale /= 2;
-		} else if (g_state.milliScale > 100) {
-			g_state.milliScale -= 100;
-		} else {
-			return;
-		}
-	}
+	constexpr unsigned maxZoomLevel = 32000;
+	constexpr std::array<unsigned, 14> defaultZoomLevels = { 
+		50, 100, 125, 250, 500, 750,
+		1000,
+		1250, 1500, 2000, 4000, 8000, 16000, maxZoomLevel
+	};
+
+	// Search for the nearest default zoom level
+	size_t i = 0;
+	for (; i < defaultZoomLevels.size() && g_state.milliScale > defaultZoomLevels[i]; ++i);
+
+	i = std::clamp(zoomIn ? i + 1 : i - 1, 0U, defaultZoomLevels.size() - 1);
+	g_state.milliScale = defaultZoomLevels[i];
+	g_state.zoomMode = g_state.ZOOMMODE_DEFAULT;
+}
+
+static void ApplyZoomMode(const HWND hWnd)
+{
+	if (g_state.zoomMode == g_state.ZOOMMODE_FITWIDTH) {
+		// fit width
+		g_state.milliScale = static_cast<unsigned>(
+			((g_state.clientRect.right - g_state.clientRect.left) * 1000L) / g_state.unscaledPagePixelSize.x);
 
 	PostProcessZoomChange(hWnd);
+	} else if (g_state.zoomMode == g_state.ZOOMMODE_FITBEST) {
+		if (g_state.pagePixelSize.x > g_state.pagePixelSize.y) {
+			// fit width
+			g_state.milliScale = static_cast<unsigned>(
+				((g_state.clientRect.right - g_state.clientRect.left) * 1000L) / g_state.unscaledPagePixelSize.x);
+}
+		else {
+			// fit height
+			g_state.milliScale = static_cast<unsigned>(
+				((g_state.clientRect.bottom - g_state.clientRect.top) * 1000L) / g_state.unscaledPagePixelSize.y);
+		}
+
+		PostProcessZoomChange(hWnd);
+	} else {
+		PostProcessZoomChange(hWnd);
+	}
 }
 
 static void PostProcessZoomChange(HWND hWnd)
@@ -309,16 +343,31 @@ LRESULT CALLBACK WndProc(HWND hWnd, UINT message, WPARAM wParam, LPARAM lParam)
 			case IDM_EXIT:
 				DestroyWindow(hWnd);
 				break;
+			// Zoom
 			case IDM_VIEW_ZOOM_RESET:
+				g_state.zoomMode = g_state.ZOOMMODE_DEFAULT;
 				g_state.milliScale = 1000;
 				PostProcessZoomChange(hWnd);
 				break;
 			case IDM_VIEW_ZOOM_IN:
+				g_state.zoomMode = g_state.ZOOMMODE_DEFAULT;
 				PerformZoom(hWnd, true);
+				PostProcessZoomChange(hWnd);
 				break;
 			case IDM_VIEW_ZOOM_OUT:
+				g_state.zoomMode = g_state.ZOOMMODE_DEFAULT;
 				PerformZoom(hWnd, false);
+				PostProcessZoomChange(hWnd);
 				break;
+			case IDM_VIEW_ZOOM_FITBEST:
+				g_state.zoomMode = g_state.ZOOMMODE_FITBEST;
+				ApplyZoomMode(hWnd);
+				break;
+			case IDM_VIEW_ZOOM_FITWIDTH:
+				g_state.zoomMode = g_state.ZOOMMODE_FITWIDTH;
+				ApplyZoomMode(hWnd);
+				break;
+			// Rotation
 			case IDM_VIEW_ROTATE_RIGHT:
 				g_state.rotation = (g_state.rotation + 1) % 4;
 				UpdateVisualPagePixelSize();
@@ -462,6 +511,7 @@ LRESULT CALLBACK WndProc(HWND hWnd, UINT message, WPARAM wParam, LPARAM lParam)
 				SetCurrentPage(g_state.currentPage + (delta > 0 ? -1 : 1));
 			} else if (GET_KEYSTATE_WPARAM(wParam) == MK_CONTROL) {
 			PerformZoom(hWnd, delta > 0);
+				PostProcessZoomChange(hWnd);
 			} else if (GET_KEYSTATE_WPARAM(wParam) == MK_SHIFT) {
 				PostMessage(hWnd, WM_HSCROLL, WPARAM(delta > 0 ? SB_LINELEFT : SB_LINERIGHT), 0);
 			} else if (GET_KEYSTATE_WPARAM(wParam) == 0) {
