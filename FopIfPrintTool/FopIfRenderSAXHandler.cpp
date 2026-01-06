@@ -711,7 +711,6 @@ void RenderSAXHandler::setImageBasePath(std::filesystem::path basepath)
 
 void RenderSAXHandler::setCliprect(RECT rect)
 {
-	RECT r;
 	viewChange change{ .setOrigin = false, .origin{0, 0}, .setClipRect = false, .cliprect{0, 0, 0, 0} };
 
 	/* save the old cliprect */

@@ -225,8 +225,8 @@ void UpdateWindowTitle()
 static bool PerformZoom(HWND hWnd, bool zoomIn)
 {
 	constexpr unsigned maxZoomLevel = 32000;
-	constexpr std::array<unsigned, 14> defaultZoomLevels = { 
-		50, 100, 125, 250, 500, 750,
+	constexpr std::array<unsigned, 16> defaultZoomLevels = {
+		50, 100, 125, 250, 333, 500, 666, 750,
 		1000,
 		1250, 1500, 2000, 4000, 8000, 16000, maxZoomLevel
 	};
@@ -252,13 +252,13 @@ static void ApplyZoomMode(const HWND hWnd)
 		g_state.milliScale = static_cast<unsigned>(
 			((g_state.clientRect.right - g_state.clientRect.left) * 1000L) / g_state.unscaledPagePixelSize.x);
 
-	PostProcessZoomChange(hWnd);
+		PostProcessZoomChange(hWnd);
 	} else if (g_state.zoomMode == g_state.ZOOMMODE_FITBEST) {
 		if (g_state.pagePixelSize.x > g_state.pagePixelSize.y) {
 			// fit width
 			g_state.milliScale = static_cast<unsigned>(
 				((g_state.clientRect.right - g_state.clientRect.left) * 1000L) / g_state.unscaledPagePixelSize.x);
-}
+		}
 		else {
 			// fit height
 			g_state.milliScale = static_cast<unsigned>(
@@ -672,7 +672,7 @@ LRESULT CALLBACK WndProc(HWND hWnd, UINT message, WPARAM wParam, LPARAM lParam)
 			if (GetKeyState(VK_MENU) < 0) {
 				SetCurrentPage(g_state.currentPage + (delta > 0 ? -1 : 1));
 			} else if (GET_KEYSTATE_WPARAM(wParam) == MK_CONTROL) {
-			PerformZoom(hWnd, delta > 0);
+				PerformZoom(hWnd, delta > 0);
 				PostProcessZoomChange(hWnd);
 			} else if (GET_KEYSTATE_WPARAM(wParam) == MK_SHIFT) {
 				PostMessage(hWnd, WM_HSCROLL, WPARAM(delta > 0 ? SB_LINELEFT : SB_LINERIGHT), 0);
