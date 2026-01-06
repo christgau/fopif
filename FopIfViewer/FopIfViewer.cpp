@@ -12,6 +12,7 @@
 
 #include <algorithm>
 #include <array>
+#include <cassert>
 #include <filesystem>
 #include <format>
 #include <vector>
@@ -47,16 +48,26 @@ struct {
 	// Page render cache
 	std::vector<HENHMETAFILE> pageRenderCache;
 	// Filename of the opened file
-	std::wstring baseFileName;
+	std::filesystem::path fileName;
+	// Flags
+	bool monitorFile = false;
+	// Members for file change notification
+	HANDLE hFileMonitorChange = INVALID_HANDLE_VALUE;
+	HANDLE hFileMonitorWait = INVALID_HANDLE_VALUE;
+	FILETIME lastFileWriteTime = { 0 };
 } g_state;
 
 
 static void ApplyZoomMode(const HWND hWnd);
 static bool LoadFopIfFile(LPCWSTR lpcwsFilename);
 static void SetCurrentPage(int pageNumber);
+static FILETIME GetFileLastWriteTime(const std::filesystem::path& filepath);
+static void CALLBACK OnFileDirectoryChanged(PVOID lpParameter, BOOLEAN timerFired);
 static void PerformScroll(const HWND hWnd, const int direction, const WPARAM wParam, LONG& position, const LONG maxPosition);
 static void PerformZoom(HWND hWnd, bool zoomIn);
 static void PostProcessZoomChange(HWND hWnd);
+static void StartMonitorFile();
+static void StopMonitorFile();
 static void UpdateScrollbarInfos();
 static void UpdateVisualPagePixelSize();
 static void UpdateAppTitle();
@@ -154,6 +165,31 @@ static void SetCurrentPage(int pageNumber)
 
 	ApplyZoomMode(g_state.hMainWnd);
 	UpdateAppTitle();
+
+FILETIME GetFileLastWriteTime(const std::filesystem::path& filepath)
+{
+	const HANDLE hfile = CreateFile(filepath.c_str(),	GENERIC_READ,
+		FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE,
+		NULL, OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, NULL);
+
+	if (hfile == INVALID_HANDLE_VALUE) {
+		return FILETIME{ 0 };
+	}
+
+	FILETIME retval;
+	GetFileTime(hfile, NULL, NULL, &retval);
+	CloseHandle(hfile);
+	return retval;
+}
+
+static void CALLBACK OnFileDirectoryChanged(PVOID lpParameter, BOOLEAN timerFired)
+{
+	// We don't wait for a timer (waiting for INFINITE)
+	if (timerFired)
+		return;
+
+	PostMessage(g_state.hMainWnd, WM_COMMAND, IDM_FILE_CHECK_RELOAD, 0);
+	FindNextChangeNotification(g_state.hFileMonitorChange);
 }
 
 static void UpdateVisualPagePixelSize()
@@ -237,6 +273,46 @@ static void PostProcessZoomChange(HWND hWnd)
 	RedrawWindow(hWnd, NULL, NULL, RDW_ERASE | RDW_INVALIDATE | RDW_UPDATENOW);
 }
 
+void StartMonitorFile()
+{
+	if (!g_state.monitorFile)
+		return;
+
+	assert(g_state.hFileMonitorChange == INVALID_HANDLE_VALUE);
+	g_state.hFileMonitorChange = FindFirstChangeNotification(
+		std::filesystem::path(g_state.fileName).parent_path().c_str(),
+		FALSE, FILE_NOTIFY_CHANGE_LAST_WRITE);
+
+	if (g_state.hFileMonitorChange == INVALID_HANDLE_VALUE)
+		throw std::runtime_error("Could not start file change notification");
+
+	g_state.lastFileWriteTime = GetFileLastWriteTime(g_state.fileName);
+	if (!RegisterWaitForSingleObject(
+		&g_state.hFileMonitorWait,
+		g_state.hFileMonitorChange,
+		OnFileDirectoryChanged,
+		NULL,
+		INFINITE,
+		WT_EXECUTELONGFUNCTION))
+		throw std::runtime_error("Could not register wait for file change notification");
+}
+
+void StopMonitorFile()
+{
+	if (g_state.hFileMonitorChange != INVALID_HANDLE_VALUE) {
+		if (g_state.hFileMonitorWait != INVALID_HANDLE_VALUE) {
+			if (!UnregisterWait(g_state.hFileMonitorWait))
+				throw std::runtime_error("Could not unregister wait for file change notification");
+			g_state.hFileMonitorWait = INVALID_HANDLE_VALUE;
+		}
+
+		if (!FindCloseChangeNotification(g_state.hFileMonitorChange))
+			throw std::runtime_error("Could not stop file change notification");
+
+		g_state.hFileMonitorChange = INVALID_HANDLE_VALUE;
+	}
+}
+
 static void UpdateScrollbarInfos()
 {
 	g_state.scrollMax.x = std::max(g_state.pagePixelSize.x - std::abs(g_state.clientRect.right - g_state.clientRect.left), 0L);
@@ -318,6 +394,8 @@ static void PerformScroll(const HWND hWnd, const int direction, const WPARAM wPa
 static bool LoadFopIfFile(LPCWSTR lpcwsFilename)
 {
 	try {
+		StopMonitorFile();
+
 		// Clear render cache
 		for (const HENHMETAFILE &hemf: g_state.pageRenderCache) {
 			DeleteEnhMetaFile(hemf);
@@ -325,14 +403,16 @@ static bool LoadFopIfFile(LPCWSTR lpcwsFilename)
 		g_state.pageRenderCache.clear();
 
 		// Load new file
-	g_state.renderer->setFileSource(lpcwsFilename);
-	std::filesystem::path filePath(lpcwsFilename);
-		g_state.baseFileName = filePath.filename().wstring();
+		g_state.fileName = lpcwsFilename;
+		g_state.renderer->setFileSource(g_state.fileName);
 
 		for (int i = 0; i < g_state.renderer->getPageCount(); ++i) {
 			g_state.pageRenderCache.push_back(NULL);
 		}
+
+		StartMonitorFile();
 	} catch (const std::exception& ex) {
+		g_state.fileName.clear();
 		MessageBoxA(g_state.hMainWnd, ex.what(), "Error loading FOP IF file", MB_ICONERROR | MB_OK);
 		return false;
 	}
@@ -366,8 +446,32 @@ LRESULT CALLBACK WndProc(HWND hWnd, UINT message, WPARAM wParam, LPARAM lParam)
 
 					if (GetOpenFileNameW(&ofn)) {
 						LoadFopIfFile(szFile);
+						SetCurrentPage(0);
 					}
 				}
+				break;
+			case IDM_FILE_WATCH:
+				g_state.monitorFile = !g_state.monitorFile;
+				CheckMenuItem(GetMenu(hWnd), IDM_FILE_WATCH,
+					g_state.monitorFile ? MF_CHECKED : MF_UNCHECKED);
+				if (g_state.monitorFile) {
+					StartMonitorFile();
+				} else {
+					StopMonitorFile();
+				}
+				break;
+			case IDM_FILE_CHECK_RELOAD:
+				{
+					const FILETIME currentWriteTime = GetFileLastWriteTime(g_state.fileName);
+					if (CompareFileTime(&currentWriteTime, &g_state.lastFileWriteTime) != 0) {
+						g_state.lastFileWriteTime = currentWriteTime;
+						PostMessage(hWnd, WM_COMMAND, IDM_FILE_RELOAD, 0);
+					}
+				}
+				break;
+			case IDM_FILE_RELOAD:
+				LoadFopIfFile(g_state.fileName.c_str());
+				SetCurrentPage(g_state.currentPage);
 				break;
 			case IDM_EXIT:
 				DestroyWindow(hWnd);

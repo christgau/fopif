@@ -42,6 +42,11 @@
 #define IDM_VIEW_SCROLL_BOTTOM          32834
 #define IDM_VIEW_SCROLL_PAGE_UP         32836
 #define IDM_VIEW_SCROLL_PAGE_DOWN       32837
+#define IDM_VIEW_ZOOM_FITBEST           32839
+#define IDM_VIEW_ZOOM_FITWIDTH          32840
+#define IDM_FILE_CHECK_RELOAD           32845
+#define IDM_FILE_RELOAD                 32846
+#define IDM_FILE_PRINT                  32851
 #define IDC_STATIC                      -1
 
 // Next default values for new objects
