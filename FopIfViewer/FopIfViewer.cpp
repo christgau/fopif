@@ -64,7 +64,7 @@ static void SetCurrentPage(int pageNumber);
 static FILETIME GetFileLastWriteTime(const std::filesystem::path& filepath);
 static void CALLBACK OnFileDirectoryChanged(PVOID lpParameter, BOOLEAN timerFired);
 static void PerformScroll(const HWND hWnd, const int direction, const WPARAM wParam, LONG& position, const LONG maxPosition);
-static void PerformZoom(HWND hWnd, bool zoomIn);
+static bool PerformZoom(HWND hWnd, bool zoomIn);
 static void PostProcessZoomChange(HWND hWnd);
 static void StartMonitorFile();
 static void StopMonitorFile();
@@ -222,7 +222,7 @@ void UpdateWindowTitle()
 	SetWindowTextW(g_state.hMainWnd, title.c_str());
 }
 
-static void PerformZoom(HWND hWnd, bool zoomIn)
+static bool PerformZoom(HWND hWnd, bool zoomIn)
 {
 	constexpr unsigned maxZoomLevel = 32000;
 	constexpr std::array<unsigned, 14> defaultZoomLevels = { 
@@ -235,9 +235,14 @@ static void PerformZoom(HWND hWnd, bool zoomIn)
 	size_t i = 0;
 	for (; i < defaultZoomLevels.size() && g_state.milliScale > defaultZoomLevels[i]; ++i);
 
-	i = std::clamp(zoomIn ? i + 1 : i - 1, 0U, defaultZoomLevels.size() - 1);
-	g_state.milliScale = defaultZoomLevels[i];
-	g_state.zoomMode = g_state.ZOOMMODE_DEFAULT;
+	const size_t new_i = std::clamp(zoomIn ? i + 1 : (i > 0 ? i - 1 : 0U), 0U, defaultZoomLevels.size() - 1);
+	if (new_i != i) {
+		g_state.milliScale = defaultZoomLevels[new_i];
+		g_state.zoomMode = g_state.ZOOMMODE_DEFAULT;
+		return true;
+	}
+
+	return false;
 }
 
 static void ApplyZoomMode(const HWND hWnd)
@@ -485,13 +490,11 @@ LRESULT CALLBACK WndProc(HWND hWnd, UINT message, WPARAM wParam, LPARAM lParam)
 				break;
 			case IDM_VIEW_ZOOM_IN:
 				g_state.zoomMode = g_state.ZOOMMODE_DEFAULT;
-				PerformZoom(hWnd, true);
-				PostProcessZoomChange(hWnd);
+				if (PerformZoom(hWnd, true)) PostProcessZoomChange(hWnd);
 				break;
 			case IDM_VIEW_ZOOM_OUT:
 				g_state.zoomMode = g_state.ZOOMMODE_DEFAULT;
-				PerformZoom(hWnd, false);
-				PostProcessZoomChange(hWnd);
+				if (PerformZoom(hWnd, false)) PostProcessZoomChange(hWnd);
 				break;
 			case IDM_VIEW_ZOOM_FITBEST:
 				g_state.zoomMode = g_state.ZOOMMODE_FITBEST;
