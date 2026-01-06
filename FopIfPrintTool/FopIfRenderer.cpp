@@ -86,6 +86,7 @@ namespace fopif
 		/* get page infos by fast scanning for page start elements */
 		PageInfoSAXHandler page_info_handler;
 		/* not sure why AddRef is really required here, but without we get exceptions */
+		page_infos.clear();
 		page_info_handler.AddRef();
 		page_info_handler.setPageInfos(&page_infos);
 
