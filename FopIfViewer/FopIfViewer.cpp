@@ -147,10 +147,10 @@ int APIENTRY wWinMain(_In_ HINSTANCE hInstance,
 
 static void SetCurrentPage(int pageNumber)
 {
-	if (pageNumber < 0 || pageNumber >= g_state.renderer->getPageCount())
+	if (g_state.renderer->getPageCount() == 0)
 		return;
 
-	g_state.currentPage = pageNumber;
+	g_state.currentPage = std::clamp(pageNumber, 0, g_state.renderer->getPageCount() - 1);
 	UpdateVisualPagePixelSize();
 
 	if (g_state.pageRenderCache.at(g_state.currentPage) == NULL) {
