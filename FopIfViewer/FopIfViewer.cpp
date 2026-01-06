@@ -70,7 +70,7 @@ static void StartMonitorFile();
 static void StopMonitorFile();
 static void UpdateScrollbarInfos();
 static void UpdateVisualPagePixelSize();
-static void UpdateAppTitle();
+static void UpdateWindowTitle();
 
 LRESULT CALLBACK WndProc(HWND, UINT, WPARAM, LPARAM);
 INT_PTR CALLBACK AboutDlgMain(HWND, UINT, WPARAM, LPARAM);
@@ -164,7 +164,8 @@ static void SetCurrentPage(int pageNumber)
 	}
 
 	ApplyZoomMode(g_state.hMainWnd);
-	UpdateAppTitle();
+	UpdateWindowTitle();
+}
 
 FILETIME GetFileLastWriteTime(const std::filesystem::path& filepath)
 {
@@ -212,10 +213,10 @@ static void UpdateVisualPagePixelSize()
 	g_state.pagePixelSize.y = static_cast<LONG>(g_state.unscaledPagePixelSize.y * (g_state.milliScale / 1000.0f));
 }
 
-void UpdateAppTitle()
+void UpdateWindowTitle()
 {
-	std::wstring title = std::format(_T("{} [{} / Page {}/{} Zoom {:g}%]"),
-		g_state.appTitle, g_state.baseFileName,
+	std::wstring title = std::format(_T("{} [{}, Page {}/{}, Zoom {:g}%]"),
+		g_state.appTitle, g_state.fileName.filename().c_str(),
 		g_state.currentPage + 1, g_state.renderer->getPageCount(),
 		g_state.milliScale / 10.0f);
 	SetWindowTextW(g_state.hMainWnd, title.c_str());
@@ -269,7 +270,7 @@ static void PostProcessZoomChange(HWND hWnd)
 {
 	UpdateVisualPagePixelSize();
 	UpdateScrollbarInfos();
-	UpdateAppTitle();
+	UpdateWindowTitle();
 	RedrawWindow(hWnd, NULL, NULL, RDW_ERASE | RDW_INVALIDATE | RDW_UPDATENOW);
 }
 
