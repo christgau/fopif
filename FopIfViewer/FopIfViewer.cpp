@@ -17,6 +17,7 @@
 #include <cassert>
 #include <filesystem>
 #include <format>
+#include <mutex>
 #include <vector>
 
 #include "FopIfViewer.h"
@@ -27,7 +28,10 @@ constexpr size_t MAX_LOADSTRING = 100;
 /* global variables */
 HINSTANCE hInst;
 struct {
+	// The renderer is shared between main thread and print thread
 	fopif::Renderer* renderer = nullptr;
+	std::mutex rendererMutex;
+	HANDLE printThread = INVALID_HANDLE_VALUE;
 	// current page index
 	int currentPage = 0;
 	// zoom factor in milli-units (1000 = 1.0)
@@ -68,6 +72,8 @@ static void CALLBACK OnFileDirectoryChanged(PVOID lpParameter, BOOLEAN timerFire
 static void PerformScroll(const HWND hWnd, const int direction, const WPARAM wParam, LONG& position, const LONG maxPosition);
 static bool PerformZoom(HWND hWnd, bool zoomIn);
 static void PostProcessZoomChange(HWND hWnd);
+static void PrintDocument(HWND hWnd);
+static DWORD WINAPI PrintThreadFunction(LPPRINTDLG pd);
 static void StartMonitorFile();
 static void StopMonitorFile();
 static void UpdateScrollbarInfos();
@@ -162,6 +168,8 @@ static void SetCurrentPage(int pageNumber)
 		const POINT pageSize = g_state.renderer->getPageSize(g_state.currentPage);
 		const RECT pageRect = { 0, 0, pageSize.x, pageSize.y };
 		const HDC hdcMeta = CreateEnhMetaFileW(NULL, NULL, &pageRect, NULL);
+
+		std::lock_guard<std::mutex> lock(g_state.rendererMutex);
 		g_state.renderer->renderToDC(hdcMeta, std::make_pair(g_state.currentPage, g_state.currentPage));
 		const HENHMETAFILE hemf = CloseEnhMetaFile(hdcMeta);
 		g_state.pageRenderCache.at(g_state.currentPage) = hemf;
@@ -281,6 +289,34 @@ static void PostProcessZoomChange(HWND hWnd)
 	UpdateScrollbarInfos();
 	UpdateWindowTitle();
 	RedrawWindow(hWnd, NULL, NULL, RDW_ERASE | RDW_INVALIDATE | RDW_UPDATENOW);
+}
+
+static void PrintDocument(HWND hWnd)
+{
+	// pd is freed in PrintThreadFunction
+	LPPRINTDLG pd = new PRINTDLG;
+	if (pd == nullptr) {
+		throw std::runtime_error("Could not allocate memory for PRINTDLG");
+	}
+	ZeroMemory(pd, sizeof(*pd));
+	pd->lStructSize = sizeof(*pd);
+	pd->Flags = PD_RETURNDC | PD_HIDEPRINTTOFILE | PD_NOSELECTION;
+	pd->nMinPage = pd->nFromPage = 1;
+	pd->nMaxPage = pd->nToPage = static_cast<WORD>(g_state.renderer->getPageCount());
+
+	if (g_state.printThread == INVALID_HANDLE_VALUE) {
+		if (PrintDlg(pd)) {
+			// Use Win32 function here, C++ threading results in abort during StartDoc
+			if (!(g_state.printThread = CreateThread(NULL, 0,
+				(LPTHREAD_START_ROUTINE)PrintThreadFunction,
+				(LPVOID)pd,
+				0, NULL))) {
+				throw std::runtime_error("Could not create print thread");
+			}
+		}
+	} else {
+		MessageBox(hWnd, _T("A print job is already in progress."), _T("Print"), MB_OK | MB_ICONWARNING);
+	}
 }
 
 void StartMonitorFile()
@@ -483,6 +519,9 @@ LRESULT CALLBACK WndProc(HWND hWnd, UINT message, WPARAM wParam, LPARAM lParam)
 				LoadFopIfFile(g_state.fileName.c_str());
 				SetCurrentPage(g_state.currentPage);
 				break;
+			case IDM_FILE_PRINT:
+				PrintDocument(hWnd);
+				break;
 			case IDM_EXIT:
 				DestroyWindow(hWnd);
 				break;
@@ -644,6 +683,7 @@ LRESULT CALLBACK WndProc(HWND hWnd, UINT message, WPARAM wParam, LPARAM lParam)
 				}
 			} else {
 				// For debugging: render directly from renderer each time
+				std::lock_guard<std::mutex> lock(g_state.rendererMutex);
 				g_state.renderer->renderToDC(hdc, { g_state.currentPage, g_state.currentPage });
 			}
 
@@ -699,12 +739,44 @@ LRESULT CALLBACK WndProc(HWND hWnd, UINT message, WPARAM wParam, LPARAM lParam)
 		UpdateScrollbarInfos();
 		return 0;
 	case WM_DESTROY:
+		// This is prone to toctou, but waiting for invalid handle might not be deadly.
+		if (g_state.printThread != INVALID_HANDLE_VALUE) {
+			WaitForSingleObject(g_state.printThread, INFINITE);
+			g_state.printThread = INVALID_HANDLE_VALUE;
+		}
 		PostQuitMessage(0);
 		break;
 	default:
 		return DefWindowProc(hWnd, message, wParam, lParam);
 	}
 	return 0;
+}
+
+static DWORD WINAPI PrintThreadFunction(LPPRINTDLG pd)
+{
+	HDC hdcPrinter = pd->hDC;
+	const std::filesystem::path filename(g_state.fileName.filename());
+	DOCINFO di{
+		.cbSize = sizeof(DOCINFO),
+		.lpszDocName = filename.c_str(),
+		.lpszOutput = nullptr,
+		.lpszDatatype = nullptr,
+		.fwType = 0
+	};
+
+	StartDoc(hdcPrinter, &di);
+	{
+		std::lock_guard<std::mutex> lock(g_state.rendererMutex);
+		g_state.renderer->renderToDC(hdcPrinter, std::make_pair(pd->nFromPage - 1, pd->nToPage - 1));
+	}
+	EndDoc(hdcPrinter);
+	DeleteDC(hdcPrinter);
+
+	delete pd;
+
+	CloseHandle(g_state.printThread);
+	g_state.printThread = INVALID_HANDLE_VALUE;
+	return EXIT_SUCCESS;
 }
 
 INT_PTR CALLBACK AboutDlgMain(HWND hDlg, UINT message, WPARAM wParam, LPARAM lParam)
