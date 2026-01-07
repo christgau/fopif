@@ -6,7 +6,7 @@
 
 #include "stdafx.h"
 
-namespace fop {
+namespace fopif {
 	typedef struct {
 		// Name of the page, usually the "page number"
 		std::wstring name;

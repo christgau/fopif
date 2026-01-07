@@ -108,12 +108,12 @@ public:
         return S_OK;
     }
 
-    void setPageInfos(std::vector<fop::PageInfo> *page_infos) {
+    void setPageInfos(std::vector<fopif::PageInfo> *page_infos) {
         this->page_infos = page_infos;
     }
 
 private:
-	std::vector<fop::PageInfo> *page_infos;
+	std::vector<fopif::PageInfo> *page_infos;
     ULONG mRefCount;
 };
 

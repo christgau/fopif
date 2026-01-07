@@ -153,10 +153,6 @@ HRESULT STDMETHODCALLTYPE RenderSAXHandler::endElement(
 {
 	if (wcsncmp(pwchNamespaceUri, FOP_IF_NAMESPACE_URI.data(), cchNamespaceUri) == 0)
 	{
-		/* always process page starts and font setups */
-		if (wcsncmp(pwchLocalName, FOP_IF_ELEMENT_PAGE.data(), cchLocalName) == 0)
-			processPageEnd();
-
 		/* process these element ends only when processing a page */
 		if (hasToRenderCurrentPage())  
 		{
@@ -169,6 +165,10 @@ HRESULT STDMETHODCALLTYPE RenderSAXHandler::endElement(
 			else if (wcsncmp(pwchLocalName, FOP_IF_ELEMENT_CLIP_RECT.data(), cchLocalName) == 0)
 				processClipRectEnd();
 		}
+
+		/* always process page ends */
+		if (wcsncmp(pwchLocalName, FOP_IF_ELEMENT_PAGE.data(), cchLocalName) == 0)
+			processPageEnd();
 	}
 
 	return S_OK;
@@ -282,7 +282,7 @@ RECT RenderSAXHandler::getFopIfRect(ISAXAttributes *attrs, int scaleBy)
 
 bool RenderSAXHandler::hasToRenderCurrentPage() noexcept
 {
-	return (currentPage == renderPageNumber || renderPageNumber == RenderSAXHandler::ALLPAGES);
+	return (currentPage >= renderPageRange.first && currentPage <= renderPageRange.second);
 }
 
 HRESULT STDMETHODCALLTYPE RenderSAXHandler::ignorableWhitespace(const wchar_t __RPC_FAR* pwchChars, int cchChars)
@@ -496,6 +496,10 @@ void RenderSAXHandler::processRectStart(ISAXAttributes* attrs)
 
 void RenderSAXHandler::processPageEnd()
 {
+	currentPage++;
+	if (!hasToRenderCurrentPage())
+		return;
+
 	/* when printing all pages to printer DC, start a new page */
 	if (isPrinting())
 	{
@@ -503,14 +507,12 @@ void RenderSAXHandler::processPageEnd()
 		if (savedDC != 0)
 			RestoreDC(renderDC, savedDC);
 	}
-
-	currentPage++;
 }
 
 
 void RenderSAXHandler::processPageStart(ISAXAttributes *attrs)
 {
-	if (currentPage != renderPageNumber && renderPageNumber != RenderSAXHandler::ALLPAGES)
+	if (!hasToRenderCurrentPage())
 		return;
 
 	/* when printing to printer DC, start a new page and move origin to bottom left  (see below)*/

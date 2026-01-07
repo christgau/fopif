@@ -29,18 +29,19 @@ namespace fopif
 		/* set the base path for relative image path */
 		void setImageBasePath(const std::filesystem::path basepath);
 
-		/* render a certain page to the device context */
-		void renderPage(int pageNumber, HDC dstDC);
+		/* render a certain page (range) to the device context */
+		void renderToDC(const HDC dstDC);
+		void renderToDC(const HDC dstDC, const std::pair<int, int> pageRange);
 
 		/* get the size of a page in 0.01 millimeters */
 		POINT getPageSize(const int pageIndex) {
-			fop::PageInfo page_info = page_infos.at(pageIndex);
+			fopif::PageInfo page_info = page_infos.at(pageIndex);
 			POINT retval(page_info.width, page_info.height);
 
 			return retval;
 		};
 
-		const std::vector<fop::PageInfo> getPageInfos() {
+		const std::vector<fopif::PageInfo> getPageInfos() {
 			return this->page_infos;
 		}
 
@@ -52,7 +53,7 @@ namespace fopif
 		VARIANT input;
 
 		/* page infos */
-		std::vector<fop::PageInfo> page_infos;
+		std::vector<fopif::PageInfo> page_infos;
 
 		/* handler for rendering */
 		RenderSAXHandler* renderHandler;

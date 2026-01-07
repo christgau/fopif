@@ -25,7 +25,7 @@ HRESULT PageInfoSAXHandler::startElement(
 
 	if (namespaceUri == FOP_IF_NAMESPACE_URI) {
 		if (name == FOP_IF_ELEMENT_PAGE) {
-			fop::PageInfo page_info;
+			fopif::PageInfo page_info;
 
 #if 0
 			// Debug: list all attributes

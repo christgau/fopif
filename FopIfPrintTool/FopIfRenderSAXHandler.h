@@ -21,9 +21,9 @@ public:
 	void setDC(HDC DC) { renderDC = DC; };
 
 	/* set the number of the page that is going to be rendered */
-	void setRenderPageNumber(int pageNumber) 
+	void setRenderPageRange(const std::pair<int, int> range) 
 	{ 
-		renderPageNumber = pageNumber; 
+		renderPageRange = range; 
 		currentPage = 0;
 	};
 
@@ -99,8 +99,6 @@ public:
 		return 0;
 	}
 
-	static const int ALLPAGES = -1;
-
 protected:
 	/* utility functions to get points and rects from IF-XML */
 	RECT getFopIfRect(ISAXAttributes *attrs);
@@ -160,7 +158,7 @@ private:
 	HDC renderDC;
 
 	/* the number of the page that should be rendered */
-	int renderPageNumber;
+	std::pair<int, int> renderPageRange;
 	int currentPage;
 
 	/* text processing properties */

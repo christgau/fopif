@@ -75,7 +75,7 @@ int FOPIFPRINTDLL_API fopIfPrintFileW(LPWSTR lpFileName, HDC hdc)
 	try {
 		renderer.setImageBasePath(imgBaseFilePath);
 		renderer.setFileSource(lpFileName);
-		renderer.renderPage(RenderSAXHandler::ALLPAGES, hdc);
+		renderer.renderToDC(hdc);
 	} catch (...) {
 		return -1;
 	}

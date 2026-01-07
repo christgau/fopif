@@ -103,14 +103,19 @@ namespace fopif
 		this->renderHandler->setImageBasePath(basepath);
 	}
 
-	void Renderer::renderPage(int pageNumber, HDC dstDC)
+	void Renderer::renderToDC(const HDC dstDC)
 	{
-		if (pageNumber != RenderSAXHandler::ALLPAGES && !(pageNumber >= 0 && pageNumber < getPageCount()))
-			return;
+		renderToDC(dstDC, std::make_pair(1, getPageCount()));
+	}
+
+	void Renderer::renderToDC(const HDC dstDC, const std::pair<int, int> pageRange)
+	{
+		if (pageRange.first < 0 || pageRange.second > getPageCount() - 1 || pageRange.first > pageRange.second)
+			throw std::out_of_range("Invalid page range for rendering.");
 
 		/* set render target */
 		this->renderHandler->setDC(dstDC);
-		this->renderHandler->setRenderPageNumber(pageNumber);
+		this->renderHandler->setRenderPageRange(pageRange);
 		this->parser->parse(this->input);
 	}
 

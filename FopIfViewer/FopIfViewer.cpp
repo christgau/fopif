@@ -158,7 +158,7 @@ static void SetCurrentPage(int pageNumber)
 		const POINT pageSize = g_state.renderer->getPageSize(g_state.currentPage);
 		const RECT pageRect = { 0, 0, pageSize.x, pageSize.y };
 		const HDC hdcMeta = CreateEnhMetaFileW(NULL, NULL, &pageRect, NULL);
-		g_state.renderer->renderPage(g_state.currentPage, hdcMeta);
+		g_state.renderer->renderToDC(hdcMeta, std::make_pair(g_state.currentPage, g_state.currentPage));
 		const HENHMETAFILE hemf = CloseEnhMetaFile(hdcMeta);
 		g_state.pageRenderCache.at(g_state.currentPage) = hemf;
 	}
@@ -627,6 +627,9 @@ LRESULT CALLBACK WndProc(HWND hWnd, UINT message, WPARAM wParam, LPARAM lParam)
 			}
 			Rectangle(hdc, renderRect.left, renderRect.top, renderRect.right, renderRect.bottom);
 
+			// Note that not using the render cache causes different results of the rendering
+			// depending on the zoom level. When rendering to the cache (EMF) the content rect
+			// is based on the input page size
 			constexpr bool useRenderCache = true;
 			if (useRenderCache) {
 				// Render cached page content (move page rectangle to origin = top left corner)
@@ -637,7 +640,7 @@ LRESULT CALLBACK WndProc(HWND hWnd, UINT message, WPARAM wParam, LPARAM lParam)
 				}
 			} else {
 				// For debugging: render directly from renderer each time
-				g_state.renderer->renderPage(g_state.currentPage, hdc);
+				g_state.renderer->renderToDC(hdc, { g_state.currentPage, g_state.currentPage });
 			}
 
 			constexpr bool debugDraw = false;
