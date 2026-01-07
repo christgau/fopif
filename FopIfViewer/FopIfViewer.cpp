@@ -5,7 +5,9 @@
 
 #include <windows.h>
 #include <tchar.h>
+#include <unknwn.h>
 #include <commdlg.h>
+#include <commctrl.h>
 #include <shellapi.h>
 
 #include <stdlib.h>
@@ -83,6 +85,8 @@ int APIENTRY wWinMain(_In_ HINSTANCE hInstance,
 {
 	UNREFERENCED_PARAMETER(hPrevInstance);
 	UNREFERENCED_PARAMETER(lpCmdLine);
+
+	InitCommonControls();
 
 	WCHAR szWindowClass[MAX_LOADSTRING];
 

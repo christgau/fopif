@@ -88,4 +88,9 @@
       <Filter>Ressourcendateien</Filter>
     </Image>
   </ItemGroup>
+  <ItemGroup>
+    <Manifest Include="FopIfViewer.exe.manifest">
+      <Filter>Ressourcendateien</Filter>
+    </Manifest>
+  </ItemGroup>
 </Project>
