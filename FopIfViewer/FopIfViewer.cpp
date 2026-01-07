@@ -580,16 +580,20 @@ LRESULT CALLBACK WndProc(HWND hWnd, UINT message, WPARAM wParam, LPARAM lParam)
 				break;
 			// Paging
 			case IDM_PAGE_FIRST:
-				SetCurrentPage(0);
+				if (g_state.currentPage != 0)
+					SetCurrentPage(0);
 				break;
 			case IDM_PAGE_LAST:
-				SetCurrentPage(g_state.renderer->getPageCount() - 1);
+				if (g_state.currentPage != g_state.renderer->getPageCount() - 1)
+					SetCurrentPage(g_state.renderer->getPageCount() - 1);
 				break;
 			case IDM_PAGE_NEXT:
-				SetCurrentPage(g_state.currentPage + 1);
+				if (g_state.currentPage != g_state.renderer->getPageCount() - 1)
+					SetCurrentPage(g_state.currentPage + 1);
 				break;
 			case IDM_PAGE_PREVIOUS:
-				SetCurrentPage(g_state.currentPage - 1);
+				if (g_state.currentPage != 0)
+					SetCurrentPage(g_state.currentPage - 1);
 				break;
 			default:
 				return DefWindowProc(hWnd, message, wParam, lParam);
