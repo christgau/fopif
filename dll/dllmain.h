@@ -2,15 +2,7 @@
 
 #include <windows.h>
 
-//#ifdef NDEBUG
-#define DEBUG_PRINT(x) OutputDebugString(_T("FopIfDll:") x)
-//#endif /* NDEBUG */
-
-#ifdef FOPIFPRINTDLL_EXPORTS
 #define FOPIFPRINTDLL_API WINAPI
-#else
-#define FOPIFPRINTDLL_API WINAPI
-#endif
 
 #ifdef __cplusplus
 extern "C" {
