@@ -20,7 +20,7 @@ void FOPIFPRINTDLL_API fopIfSetImageBaseDir(LPCWSTR basePath);
 
 
 #ifdef UNICODE
-#define fopIfPrintFile fopIfPrintFileA
-#else
 #define fopIfPrintFile fopIfPrintFileW
+#else
+#define fopIfPrintFile fopIfPrintFileA
 #endif /* UNICODE */
