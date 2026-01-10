@@ -5,6 +5,67 @@
 
 namespace fopif
 {
+	class SAXErrorHandler : public ISAXErrorHandler
+	{
+	public:
+		HRESULT STDMETHODCALLTYPE fatalError(ISAXLocator __RPC_FAR* pLocator, const wchar_t* pwchErrorMessage, HRESULT errCode)
+		{
+			presentError(pLocator, pwchErrorMessage, errCode);
+			return E_FAIL;
+		}
+
+		HRESULT STDMETHODCALLTYPE ignorableWarning(ISAXLocator __RPC_FAR* pLocator, const wchar_t* pwchErrorMessage, HRESULT errCode)
+		{
+#ifndef _DEBUG
+			OutputDebugStringW(pwchErrorMessage);
+#endif
+			return S_OK;
+		};
+
+		HRESULT STDMETHODCALLTYPE error(ISAXLocator __RPC_FAR* pLocator, const wchar_t* pwchErrorMessage, HRESULT errCode)
+		{
+			presentError(pLocator, pwchErrorMessage, errCode);
+			return E_FAIL;
+		}
+
+		long STDMETHODCALLTYPE QueryInterface(const struct _GUID&, void**)
+		{
+			return 0;
+		}
+
+		unsigned long STDMETHODCALLTYPE AddRef()
+		{
+			return InterlockedIncrement(&refCount);
+		}
+
+		unsigned long STDMETHODCALLTYPE Release()
+		{
+			return InterlockedDecrement(&refCount);
+		}
+
+	protected:
+		virtual void presentError(ISAXLocator __RPC_FAR* pLocator, const wchar_t* pwchErrorMessage, HRESULT errCode)
+		{
+			std::wstring errorMsg = L"FopIfParseError: ";
+			if (pLocator) {
+				int line, column;
+				pLocator->getLineNumber(&line);
+				pLocator->getColumnNumber(&column);
+
+				errorMsg = errorMsg + std::format(_T("Line {}, column: {}, error 0x{:08x}: "), line, column, 
+					static_cast<unsigned long>(errCode));
+			}
+
+			errorMsg += pwchErrorMessage;
+			throw std::runtime_error(std::string(errorMsg.begin(), errorMsg.end()));
+		};
+	private:
+		long refCount = 0;
+	};
+}
+
+namespace fopif
+{
 	Renderer::Renderer(void)
 		:
 		parser(nullptr)
@@ -16,6 +77,7 @@ namespace fopif
 			throw std::runtime_error(std::format("cannot create ISAXXMLReader instance ({:x})", hr));
 		}
 
+		this->parser->putErrorHandler(new fopif::SAXErrorHandler());
 		this->renderHandler = new fopif::RenderSAXHandler();
 	}
 
@@ -26,11 +88,6 @@ namespace fopif
 		delete this->renderHandler;
 
 		freeInputBuffer();
-	}
-
-	void Renderer::setErrorHandler(FopIfParseErrorHandler* const handler)
-	{
-		this->parser->putErrorHandler(handler);
 	}
 
 	void Renderer::setFileSource(const std::filesystem::path filename)

@@ -7,7 +7,6 @@
 
 #include "FopIfRenderSAXHandler.h"
 #include "FopIfPageCountSAXHandler.h"
-#include "FopIfParseErrorHandler.h"
 
 namespace fopif
 {
@@ -22,9 +21,6 @@ namespace fopif
 
 		/* set a file as source */
 		void setFileSource(const std::filesystem::path filename);
-
-		/* set the error handler */
-		void setErrorHandler(FopIfParseErrorHandler* const handler);
 
 		/* set the base path for relative image path */
 		void setImageBasePath(const std::filesystem::path basepath);
