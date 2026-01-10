@@ -1,7 +1,5 @@
-#include <windows.h>
-
 #include "stdafx.h"
-#include "FopIfPrintDLL.h"
+#include "dllmain.h"
 
 #include "FopIfCommon.h"
 #include "FopIfRenderer.h"

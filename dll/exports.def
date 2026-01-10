@@ -1,4 +1,4 @@
-LIBRARY	"FopIfPrintDLL"
+LIBRARY	"FopIf"
 EXPORTS
 	fopIfPrintFileA	@1
 	fopIfPrintFileW @2

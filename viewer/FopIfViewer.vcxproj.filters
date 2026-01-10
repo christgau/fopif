@@ -21,34 +21,31 @@
     <ClInclude Include="FopIfViewer.h">
       <Filter>Headerdateien</Filter>
     </ClInclude>
-    <ClInclude Include="targetver.h">
+    <ClInclude Include="..\src\Renderer\FopIfBorderTools.h">
       <Filter>Headerdateien</Filter>
     </ClInclude>
-    <ClInclude Include="..\FopIfPrintTool\FopIfBorderTools.h">
+    <ClInclude Include="..\src\Renderer\FopIfCommon.h">
       <Filter>Headerdateien</Filter>
     </ClInclude>
-    <ClInclude Include="..\FopIfPrintTool\FopIfCommon.h">
+    <ClInclude Include="..\src\Renderer\FopIfFontfaceMapper.h">
       <Filter>Headerdateien</Filter>
     </ClInclude>
-    <ClInclude Include="..\FopIfPrintTool\FopIfFontfaceMapper.h">
+    <ClInclude Include="..\src\Renderer\FopIfImageRenderer.h">
       <Filter>Headerdateien</Filter>
     </ClInclude>
-    <ClInclude Include="..\FopIfPrintTool\FopIfImageRenderer.h">
+    <ClInclude Include="..\src\Renderer\FopIfPageCountSAXHandler.h">
       <Filter>Headerdateien</Filter>
     </ClInclude>
-    <ClInclude Include="..\FopIfPrintTool\FopIfPageCountSAXHandler.h">
+    <ClInclude Include="..\src\Renderer\FopIfRenderer.h">
       <Filter>Headerdateien</Filter>
     </ClInclude>
-    <ClInclude Include="..\FopIfPrintTool\FopIfParseErrorHandler.h">
+    <ClInclude Include="..\src\Renderer\FopIfRenderSAXHandler.h">
       <Filter>Headerdateien</Filter>
     </ClInclude>
-    <ClInclude Include="..\FopIfPrintTool\FopIfRenderer.h">
+    <ClInclude Include="..\src\stdafx.h">
       <Filter>Headerdateien</Filter>
     </ClInclude>
-    <ClInclude Include="..\FopIfPrintTool\FopIfRenderSAXHandler.h">
-      <Filter>Headerdateien</Filter>
-    </ClInclude>
-    <ClInclude Include="..\FopIfPrintDLL\stdafx.h">
+    <ClInclude Include="..\src\targetver.h">
       <Filter>Headerdateien</Filter>
     </ClInclude>
   </ItemGroup>
@@ -56,22 +53,25 @@
     <ClCompile Include="FopIfViewer.cpp">
       <Filter>Quelldateien</Filter>
     </ClCompile>
-    <ClCompile Include="..\FopIfPrintTool\FopIfBorderTools.cpp">
+    <ClCompile Include="..\src\Renderer\FopIfBorderTools.cpp">
       <Filter>Quelldateien</Filter>
     </ClCompile>
-    <ClCompile Include="..\FopIfPrintTool\FopIfFontfaceMapper.cpp">
+    <ClCompile Include="..\src\Renderer\FopIfFontfaceMapper.cpp">
       <Filter>Quelldateien</Filter>
     </ClCompile>
-    <ClCompile Include="..\FopIfPrintTool\FopIfImageRenderer.cpp">
+    <ClCompile Include="..\src\Renderer\FopIfImageRenderer.cpp">
       <Filter>Quelldateien</Filter>
     </ClCompile>
-    <ClCompile Include="..\FopIfPrintTool\FopIfPageCountSAXHandler.cpp">
+    <ClCompile Include="..\src\Renderer\FopIfPageCountSAXHandler.cpp">
       <Filter>Quelldateien</Filter>
     </ClCompile>
-    <ClCompile Include="..\FopIfPrintTool\FopIfRenderer.cpp">
+    <ClCompile Include="..\src\Renderer\FopIfRenderer.cpp">
       <Filter>Quelldateien</Filter>
     </ClCompile>
-    <ClCompile Include="..\FopIfPrintTool\FopIfRenderSAXHandler.cpp">
+    <ClCompile Include="..\src\Renderer\FopIfRenderSAXHandler.cpp">
+      <Filter>Quelldateien</Filter>
+    </ClCompile>
+    <ClCompile Include="..\src\stdafx.cpp">
       <Filter>Quelldateien</Filter>
     </ClCompile>
   </ItemGroup>
@@ -81,9 +81,6 @@
     </ResourceCompile>
   </ItemGroup>
   <ItemGroup>
-    <Image Include="small.ico">
-      <Filter>Ressourcendateien</Filter>
-    </Image>
     <Image Include="FopIfViewer.ico">
       <Filter>Ressourcendateien</Filter>
     </Image>

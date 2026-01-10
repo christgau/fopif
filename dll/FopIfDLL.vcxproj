@@ -40,8 +40,6 @@
   <PropertyGroup Label="UserMacros" />
   <PropertyGroup>
     <_ProjectFileVersion>10.0.40219.1</_ProjectFileVersion>
-    <OutDir Condition="'$(Configuration)|$(Platform)'=='Debug|Win32'">$(SolutionDir)$(Configuration)\</OutDir>
-    <IntDir Condition="'$(Configuration)|$(Platform)'=='Debug|Win32'">$(Configuration)\</IntDir>
     <LinkIncremental Condition="'$(Configuration)|$(Platform)'=='Debug|Win32'">true</LinkIncremental>
     <OutDir Condition="'$(Configuration)|$(Platform)'=='Release|Win32'">$(SolutionDir)$(Configuration)\</OutDir>
     <IntDir Condition="'$(Configuration)|$(Platform)'=='Release|Win32'">$(Configuration)\</IntDir>
@@ -54,7 +52,11 @@
     <CodeAnalysisRuleAssemblies Condition="'$(Configuration)|$(Platform)'=='Release|Win32'" />
   </PropertyGroup>
   <PropertyGroup Condition="'$(Configuration)|$(Platform)'=='Debug|Win32'">
-    <IncludePath>$(ProjectDir);$(SolutionDir)FopIfPrintTool;$(IncludePath)</IncludePath>
+    <IncludePath>$(ProjectDir);$(SolutionDir)src;$(SolutionDir)src\Renderer;$(IncludePath)</IncludePath>
+  </PropertyGroup>
+  <PropertyGroup Condition="'$(Configuration)|$(Platform)'=='Release|Win32'">
+    <IncludePath>$(ProjectDir);$(SolutionDir)src;$(SolutionDir)src\Renderer;$(IncludePath)</IncludePath>
+    <TargetName>fopif</TargetName>
   </PropertyGroup>
   <ItemDefinitionGroup Condition="'$(Configuration)|$(Platform)'=='Debug|Win32'">
     <ClCompile>
@@ -69,7 +71,7 @@
     </ClCompile>
     <Link>
       <IgnoreSpecificDefaultLibraries>libcmtd.lib;libcmt.lib;%(IgnoreSpecificDefaultLibraries)</IgnoreSpecificDefaultLibraries>
-      <ModuleDefinitionFile>fopifexports.def</ModuleDefinitionFile>
+      <ModuleDefinitionFile>exports.def</ModuleDefinitionFile>
       <GenerateDebugInformation>true</GenerateDebugInformation>
       <SubSystem>Windows</SubSystem>
       <TargetMachine>MachineX86</TargetMachine>
@@ -78,24 +80,19 @@
     </Link>
   </ItemDefinitionGroup>
   <ItemDefinitionGroup Condition="'$(Configuration)|$(Platform)'=='Release|Win32'">
-    <CustomBuildStep>
-      <Message>Copy Internal Binary to Production Binary</Message>
-      <Command>copy $(TARGETDIR)$(TARGETFILENAME) $(TARGETDIR)fopifprint.dll</Command>
-      <Outputs>$(TARGETDIR)fopifprint.dll;%(Outputs)</Outputs>
-    </CustomBuildStep>
+    <CustomBuildStep />
     <ClCompile>
-      <AdditionalIncludeDirectories>G:\Libraries\xerces\3.1.1\vs2010\include;G:\Libraries\FreeImage\3.15.4\Wrapper\FreeImagePlus\dist;$(SolutionDir)\FopIfPrintTool;G:\Libraries\FreeImage\3.15.4\Dist\;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
       <PreprocessorDefinitions>WIN32;NDEBUG;_WINDOWS;_USRDLL;FOPIFPRINTDLL_EXPORTS;%(PreprocessorDefinitions)</PreprocessorDefinitions>
       <RuntimeLibrary>MultiThreadedDLL</RuntimeLibrary>
       <PrecompiledHeader>Use</PrecompiledHeader>
       <WarningLevel>Level3</WarningLevel>
       <DebugInformationFormat>
       </DebugInformationFormat>
+      <LanguageStandard>stdcpp20</LanguageStandard>
     </ClCompile>
     <Link>
-      <AdditionalDependencies>G:\Libraries\FreeImage\3.15.4\Wrapper\FreeImagePlus\dist\FreeImagePlus.lib;G:\Libraries\FreeImage\3.15.4\Dist\FreeImage.lib;G:\Libraries\xerces\3.1.1\vs2010\lib\xerces-c_3.lib;%(AdditionalDependencies)</AdditionalDependencies>
       <IgnoreSpecificDefaultLibraries>libcmtd.lib;libcmt.lib;%(IgnoreSpecificDefaultLibraries)</IgnoreSpecificDefaultLibraries>
-      <ModuleDefinitionFile>fopifexports.def</ModuleDefinitionFile>
+      <ModuleDefinitionFile>exports.def</ModuleDefinitionFile>
       <GenerateDebugInformation>true</GenerateDebugInformation>
       <SubSystem>Windows</SubSystem>
       <OptimizeReferences>true</OptimizeReferences>
@@ -104,35 +101,33 @@
     </Link>
   </ItemDefinitionGroup>
   <ItemGroup>
-    <ClCompile Include="..\FopIfPrintTool\FopIfBorderTools.cpp" />
-    <ClCompile Include="..\FopIfPrintTool\FopIfFontfaceMapper.cpp" />
-    <ClCompile Include="..\FopIfPrintTool\FopIfGuiErrorHandler.cpp" />
-    <ClCompile Include="..\FopIfPrintTool\FopIfImageRenderer.cpp" />
-    <ClCompile Include="..\FopIfPrintTool\FopIfPageCountSAXHandler.cpp" />
-    <ClCompile Include="FopIfPrintDLL.cpp" />
-    <ClCompile Include="..\FopIfPrintTool\FopIfRenderer.cpp" />
-    <ClCompile Include="..\FopIfPrintTool\FopIfRenderSAXHandler.cpp" />
-    <ClCompile Include="stdafx.cpp">
+    <ClCompile Include="..\src\Renderer\FopIfBorderTools.cpp" />
+    <ClCompile Include="..\src\Renderer\FopIfFontfaceMapper.cpp" />
+    <ClCompile Include="..\src\Renderer\FopIfImageRenderer.cpp" />
+    <ClCompile Include="..\src\Renderer\FopIfPageCountSAXHandler.cpp" />
+    <ClCompile Include="dllmain.cpp" />
+    <ClCompile Include="..\src\Renderer\FopIfRenderer.cpp" />
+    <ClCompile Include="..\src\Renderer\FopIfRenderSAXHandler.cpp" />
+    <ClCompile Include="..\src\stdafx.cpp">
       <PrecompiledHeader Condition="'$(Configuration)|$(Platform)'=='Debug|Win32'">Create</PrecompiledHeader>
       <PrecompiledHeader Condition="'$(Configuration)|$(Platform)'=='Release|Win32'">Create</PrecompiledHeader>
     </ClCompile>
   </ItemGroup>
   <ItemGroup>
-    <None Include="fopifexports.def" />
+    <None Include="exports.def" />
   </ItemGroup>
   <ItemGroup>
-    <ClInclude Include="..\FopIfPrintTool\FopIfBorderTools.h" />
-    <ClInclude Include="..\FopIfPrintTool\FopIfCommon.h" />
-    <ClInclude Include="..\FopIfPrintTool\FopIfFontfaceMapper.h" />
-    <ClInclude Include="..\FopIfPrintTool\FopIfGuiErrorHandler.h" />
-    <ClInclude Include="..\FopIfPrintTool\FopIfImageRenderer.h" />
-    <ClInclude Include="..\FopIfPrintTool\FopIfPageCountSAXHandler.h" />
-    <ClInclude Include="..\FopIfPrintTool\FopIfParseErrorHandler.h" />
-    <ClInclude Include="..\FopIfPrintTool\WebColors.h" />
-    <ClInclude Include="FopIfPrintDLL.h" />
-    <ClInclude Include="..\FopIfPrintTool\FopIfRenderer.h" />
-    <ClInclude Include="..\FopIfPrintTool\FopIfRenderSAXHandler.h" />
-    <ClInclude Include="stdafx.h" />
+    <ClInclude Include="..\src\Renderer\FopIfBorderTools.h" />
+    <ClInclude Include="..\src\Renderer\FopIfCommon.h" />
+    <ClInclude Include="..\src\Renderer\FopIfFontfaceMapper.h" />
+    <ClInclude Include="..\src\Renderer\FopIfImageRenderer.h" />
+    <ClInclude Include="..\src\Renderer\FopIfPageCountSAXHandler.h" />
+    <ClInclude Include="..\src\Renderer\WebColors.h" />
+    <ClInclude Include="..\src\targetver.h" />
+    <ClInclude Include="dllmain.h" />
+    <ClInclude Include="..\src\Renderer\FopIfRenderer.h" />
+    <ClInclude Include="..\src\Renderer\FopIfRenderSAXHandler.h" />
+    <ClInclude Include="..\src\stdafx.h" />
   </ItemGroup>
   <Import Project="$(VCTargetsPath)\Microsoft.Cpp.targets" />
   <ImportGroup Label="ExtensionTargets">

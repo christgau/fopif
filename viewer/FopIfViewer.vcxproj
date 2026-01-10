@@ -71,11 +71,12 @@
   </ImportGroup>
   <PropertyGroup Label="UserMacros" />
   <PropertyGroup Condition="'$(Configuration)|$(Platform)'=='Debug|Win32'">
-    <IncludePath>$(ProjectDir);$(SolutionDir)FopIfPrintDLL;$(SolutionDir)FopIfPrintTool;$(IncludePath)</IncludePath>
+    <IncludePath>$(ProjectDir);$(SolutionDir)src;$(SolutionDir)src\Renderer;$(IncludePath)</IncludePath>
     <GenerateManifest>true</GenerateManifest>
   </PropertyGroup>
   <PropertyGroup Condition="'$(Configuration)|$(Platform)'=='Release|Win32'">
     <GenerateManifest>true</GenerateManifest>
+    <IncludePath>$(ProjectDir);$(SolutionDir)src;$(SolutionDir)src\Renderer;$(IncludePath)</IncludePath>
   </PropertyGroup>
   <ItemDefinitionGroup Condition="'$(Configuration)|$(Platform)'=='Debug|Win32'">
     <ClCompile>
@@ -145,34 +146,36 @@
     </Link>
   </ItemDefinitionGroup>
   <ItemGroup>
-    <ClInclude Include="..\FopIfPrintDLL\stdafx.h" />
-    <ClInclude Include="..\FopIfPrintTool\FopIfBorderTools.h" />
-    <ClInclude Include="..\FopIfPrintTool\FopIfCommon.h" />
-    <ClInclude Include="..\FopIfPrintTool\FopIfFontfaceMapper.h" />
-    <ClInclude Include="..\FopIfPrintTool\FopIfImageRenderer.h" />
-    <ClInclude Include="..\FopIfPrintTool\FopIfPageCountSAXHandler.h" />
-    <ClInclude Include="..\FopIfPrintTool\FopIfParseErrorHandler.h" />
-    <ClInclude Include="..\FopIfPrintTool\FopIfRenderer.h" />
-    <ClInclude Include="..\FopIfPrintTool\FopIfRenderSAXHandler.h" />
+    <ClInclude Include="..\src\Renderer\FopIfBorderTools.h" />
+    <ClInclude Include="..\src\Renderer\FopIfCommon.h" />
+    <ClInclude Include="..\src\Renderer\FopIfFontfaceMapper.h" />
+    <ClInclude Include="..\src\Renderer\FopIfImageRenderer.h" />
+    <ClInclude Include="..\src\Renderer\FopIfPageCountSAXHandler.h" />
+    <ClInclude Include="..\src\Renderer\FopIfRenderer.h" />
+    <ClInclude Include="..\src\Renderer\FopIfRenderSAXHandler.h" />
+    <ClInclude Include="..\src\targetver.h" />
     <ClInclude Include="FopIfViewer.h" />
     <ClInclude Include="Resource.h" />
-    <ClInclude Include="targetver.h" />
+    <ClInclude Include="..\src\stdafx.h" />
   </ItemGroup>
   <ItemGroup>
-    <ClCompile Include="..\FopIfPrintTool\FopIfBorderTools.cpp" />
-    <ClCompile Include="..\FopIfPrintTool\FopIfFontfaceMapper.cpp" />
-    <ClCompile Include="..\FopIfPrintTool\FopIfImageRenderer.cpp" />
-    <ClCompile Include="..\FopIfPrintTool\FopIfPageCountSAXHandler.cpp" />
-    <ClCompile Include="..\FopIfPrintTool\FopIfRenderer.cpp" />
-    <ClCompile Include="..\FopIfPrintTool\FopIfRenderSAXHandler.cpp" />
+    <ClCompile Include="..\src\Renderer\FopIfBorderTools.cpp" />
+    <ClCompile Include="..\src\Renderer\FopIfFontfaceMapper.cpp" />
+    <ClCompile Include="..\src\Renderer\FopIfImageRenderer.cpp" />
+    <ClCompile Include="..\src\Renderer\FopIfPageCountSAXHandler.cpp" />
+    <ClCompile Include="..\src\Renderer\FopIfRenderer.cpp" />
+    <ClCompile Include="..\src\Renderer\FopIfRenderSAXHandler.cpp" />
     <ClCompile Include="FopIfViewer.cpp" />
+    <ClCompile Include="..\src\stdafx.cpp">
+      <PrecompiledHeader Condition="'$(Configuration)|$(Platform)'=='Debug|Win32'">Create</PrecompiledHeader>
+      <PrecompiledHeader Condition="'$(Configuration)|$(Platform)'=='Release|Win32'">Create</PrecompiledHeader>
+    </ClCompile>
   </ItemGroup>
   <ItemGroup>
     <ResourceCompile Include="FopIfViewer.rc" />
   </ItemGroup>
   <ItemGroup>
     <Image Include="FopIfViewer.ico" />
-    <Image Include="small.ico" />
   </ItemGroup>
   <ItemGroup>
     <Manifest Include="FopIfViewer.exe.manifest" />
