@@ -457,6 +457,15 @@ static bool LoadFopIfFile(LPCWSTR lpcwsFilename)
 		}
 
 		StartMonitorFile();
+
+		UINT docMenuItemState = (g_state.renderer->getPageCount() > 0 ? MF_ENABLED : MF_GRAYED);;
+		// Menuitems in File menu
+		EnableMenuItem(GetMenu(g_state.hMainWnd), IDM_FILE_PRINT, MF_BYCOMMAND | docMenuItemState);
+		EnableMenuItem(GetMenu(g_state.hMainWnd), IDM_FILE_WATCH, MF_BYCOMMAND | docMenuItemState);
+		EnableMenuItem(GetMenu(g_state.hMainWnd), IDM_FILE_RELOAD, MF_BYCOMMAND | docMenuItemState);
+		// View and Page menus
+		EnableMenuItem(GetMenu(g_state.hMainWnd), 1, MF_BYPOSITION | docMenuItemState);
+		EnableMenuItem(GetMenu(g_state.hMainWnd), 2, MF_BYPOSITION | docMenuItemState);
 	} catch (const std::exception& ex) {
 		g_state.fileName.clear();
 		MessageBoxA(g_state.hMainWnd, ex.what(), "Error loading FOP IF file", MB_ICONERROR | MB_OK);

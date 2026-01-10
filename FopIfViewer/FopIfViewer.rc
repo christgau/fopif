@@ -47,14 +47,14 @@ BEGIN
     POPUP "&File"
     BEGIN
         MENUITEM "&Open\tCtrl+O",               IDM_FILE_OPEN
-        MENUITEM "Reload\tCtrl+R",              IDM_FILE_RELOAD
-        MENUITEM "Watch\tCtrg+W",               IDM_FILE_WATCH
+        MENUITEM "Reload\tCtrl+R",              IDM_FILE_RELOAD, GRAYED
+        MENUITEM "Watch\tCtrg+W",               IDM_FILE_WATCH, GRAYED
         MENUITEM SEPARATOR
-        MENUITEM "Print\tCtrl+P",               IDM_FILE_PRINT
+        MENUITEM "Print\tCtrl+P",               IDM_FILE_PRINT, GRAYED
         MENUITEM SEPARATOR
         MENUITEM "&Quit\tCtrl+Q",               IDM_EXIT
     END
-    POPUP "&View"
+    POPUP "&View", GRAYED
     BEGIN
         MENUITEM "Zoom in\tCtrl++",             IDM_VIEW_ZOOM_IN
         MENUITEM "Zoom out\tCtrl+-",            IDM_VIEW_ZOOM_OUT
@@ -66,7 +66,7 @@ BEGIN
         MENUITEM "Rotate Right\tCtrl+Right",    IDM_VIEW_ROTATE_RIGHT
         MENUITEM "Rotate Left\tCtrl+Left",      IDM_VIEW_ROTATE_LEFT
     END
-    POPUP "Page"
+    POPUP "Page", GRAYED
     BEGIN
         MENUITEM "First\tCtrl+Home",            IDM_PAGE_FIRST
         MENUITEM "Previous\tCtrl+PageUp",       IDM_PAGE_PREVIOUS
