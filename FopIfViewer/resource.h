@@ -1,7 +1,6 @@
 //{{NO_DEPENDENCIES}}
 //
 #define IDC_MYICON                      2
-#define IDD_FOPIFVIEWER_DIALOG          102
 #define IDS_APP_TITLE                   103
 #define IDD_ABOUTBOX                    103
 #define IDM_ABOUT                       104
@@ -17,25 +16,16 @@
 #define IDM_PAGE_LAST                   32781
 #define IDM_FILE_OPEN                   32785
 #define IDM_FILE_WATCH                  32792
-#define IDM_VIEW_ZOOMIN                 32797
-#define IDM_VIEW_ZOOMTOFIT              32798
 #define IDM_VIEW_RESETZOOM              32799
 #define IDM_VIEW_ZOOM_IN                32802
 #define IDM_VIEW_ZOOM_OUT               32803
 #define IDM_VIEW_ZOOM_RESET             32804
 #define IDM_VIEW_ROTATE_RIGHT           32814
-#define IDM_VIEW_ROTATELEFT             32815
 #define IDM_VIEW_ROTATE_LEFT            32819
-#define IDM_PAN_LEFT                    32824
 #define IDM_VIEW_SCROLL_LEFT            32824
-#define IDM_PAN_RIGHT                   32825
 #define IDM_VIEW_SCROLL_RIGHT           32825
-#define IDM_PAN_UP                      32829
 #define IDM_VIEW_SCROLL_UP              32829
-#define IDM_PAN_DOWN                    32830
 #define IDM_VIEW_SCROLL_DOWN            32830
-#define IDM_VIEW_DEBUG_PLUS             32831
-#define IDM_VIEW_DEBUG_MINUS            32832
 #define IDM_VIEW_SCROLL_TOP             32833
 #define IDM_VIEW_SCROLL_BOTTOM          32834
 #define IDM_VIEW_SCROLL_PAGE_UP         32836
