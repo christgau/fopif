@@ -35,6 +35,8 @@
 #define IDM_FILE_CHECK_RELOAD           32845
 #define IDM_FILE_RELOAD                 32846
 #define IDM_FILE_PRINT                  32851
+#define ID_VIEW_SHOWPAGEINFO            32854
+#define IDM_VIEW_PAGEINFO               32855
 #define IDC_STATIC                      -1
 
 // Next default values for new objects
@@ -43,7 +45,7 @@
 #ifndef APSTUDIO_READONLY_SYMBOLS
 #define _APS_NO_MFC                     1
 #define _APS_NEXT_RESOURCE_VALUE        131
-#define _APS_NEXT_COMMAND_VALUE         32854
+#define _APS_NEXT_COMMAND_VALUE         32857
 #define _APS_NEXT_CONTROL_VALUE         1000
 #define _APS_NEXT_SYMED_VALUE           111
 #endif

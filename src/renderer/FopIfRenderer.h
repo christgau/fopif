@@ -37,6 +37,10 @@ namespace fopif
 			return retval;
 		};
 
+		const fopif::PageInfo getPageInfo(const size_t pageIndex) {
+			return page_infos.at(pageIndex);
+		}
+
 		const std::vector<fopif::PageInfo> getPageInfos() {
 			return this->page_infos;
 		}

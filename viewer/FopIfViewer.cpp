@@ -9,6 +9,8 @@
 #include <commdlg.h>
 #include <commctrl.h>
 #include <shellapi.h>
+#include <Uxtheme.h>
+#include <vsstyle.h>
 
 #include <stdlib.h>
 
@@ -37,7 +39,7 @@ struct {
 	HANDLE printThread = INVALID_HANDLE_VALUE;
 	// current page index
 	size_t currentPage = 0;
-	// zoom factor in milli-units (1000 = 1.0)
+	// zoom factor in milli-units (1000 = 1.0 = no scaling)
 	unsigned milliScale = 1000;
 	// Zoom mode
 	enum { ZOOMMODE_DEFAULT, ZOOMMODE_FITBEST, ZOOMMODE_FITWIDTH } zoomMode = ZOOMMODE_DEFAULT;
@@ -60,6 +62,9 @@ struct {
 	std::filesystem::path fileName;
 	// Flags
 	bool monitorFile = false;
+	bool showPageInfo = true;
+	HTHEME hPageInfoTheme = 0;
+	RECT pageInfoRect = { 0, 0, 0, 0 };
 	// Members for file change notification
 	HANDLE hFileMonitorChange = INVALID_HANDLE_VALUE;
 	HANDLE hFileMonitorWait = INVALID_HANDLE_VALUE;
@@ -459,9 +464,39 @@ static void PerformScroll(const HWND hWnd, const int direction, const WPARAM wPa
 
 	LONG delta = newPos - position;
 	position = newPos;
-	ScrollWindowEx(hWnd, direction == SB_HORZ ? -delta : 0, direction == SB_VERT ? -delta : 0,
-		NULL, NULL, NULL, NULL, SW_INVALIDATE);
-	UpdateWindow(hWnd);
+	const int scrollX = direction == SB_HORZ ? -delta : 0;
+	const int scrollY = direction == SB_VERT ? -delta : 0;
+
+	HRGN updateRegion = CreateRectRgn(0, 0, 0, 0);
+	if (updateRegion == NULL) {
+		throw std::runtime_error("Could not create update region for scrolling");
+	}
+
+	if (ScrollWindowEx(hWnd, scrollX, scrollY, NULL, NULL, updateRegion, NULL, SW_INVALIDATE | SW_ERASE) == ERROR) {
+		DeleteObject(updateRegion);
+		throw std::runtime_error("ScrollWindowEx failed");
+	}
+
+	/* Combine default and scrolled position of the page info rect and invalidate 
+	   those two rects along with the region affected by the scrolling */
+	RECT scrolledInfoRect = g_state.pageInfoRect;
+	OffsetRect(&scrolledInfoRect, scrollX, scrollY);
+	const HRGN infoRegion = CreateRectRgnIndirect(&g_state.pageInfoRect);
+	const HRGN scrolledInfoRegion = CreateRectRgnIndirect(&scrolledInfoRect);
+
+	if (infoRegion == NULL || scrolledInfoRegion == NULL ||
+		CombineRgn(updateRegion, updateRegion, infoRegion, RGN_OR) == ERROR ||
+		CombineRgn(updateRegion, updateRegion, scrolledInfoRegion, RGN_OR) == ERROR) {
+		updateRegion = NULL;
+	}
+
+	if (infoRegion != NULL) DeleteObject(infoRegion);
+	if (scrolledInfoRegion) DeleteObject(scrolledInfoRegion);
+
+	RedrawWindow(hWnd, NULL, updateRegion, RDW_INVALIDATE | RDW_ERASE | RDW_UPDATENOW);
+	if (updateRegion != NULL) {
+		DeleteObject(updateRegion);
+	}
 
 	si.fMask = SIF_POS;
 	si.nPos = position;
@@ -509,6 +544,12 @@ static bool LoadFopIfFile(LPCWSTR lpcwsFilename)
 LRESULT CALLBACK WndProc(HWND hWnd, UINT message, WPARAM wParam, LPARAM lParam)
 {
 	switch (message) {
+	case WM_CREATE:
+		g_state.hPageInfoTheme = OpenThemeData(hWnd, _T("Tooltip"));
+		if (!g_state.hPageInfoTheme) {
+			throw std::runtime_error("Could not open theme data");
+		}
+		break;
 	case WM_COMMAND:
 		{
 			const int wmId = LOWORD(wParam);
@@ -618,6 +659,12 @@ LRESULT CALLBACK WndProc(HWND hWnd, UINT message, WPARAM wParam, LPARAM lParam)
 			case IDM_VIEW_SCROLL_RIGHT:
 				PostMessage(hWnd, WM_HSCROLL, WPARAM(wmId == IDM_VIEW_SCROLL_LEFT ? SB_LINELEFT : SB_LINERIGHT), 0);
 				break;
+			case IDM_VIEW_PAGEINFO:
+				g_state.showPageInfo = !g_state.showPageInfo;
+				CheckMenuItem(GetMenu(hWnd), IDM_VIEW_PAGEINFO, g_state.showPageInfo ? MF_CHECKED : MF_UNCHECKED);
+				UpdateScrollbarInfos();
+				RedrawWindow(hWnd, NULL, NULL, RDW_ERASE | RDW_INVALIDATE | RDW_UPDATENOW);
+				break;
 			// Paging
 			case IDM_PAGE_FIRST:
 				if (g_state.currentPage != 0)
@@ -655,6 +702,8 @@ LRESULT CALLBACK WndProc(HWND hWnd, UINT message, WPARAM wParam, LPARAM lParam)
 				POINT pageSize = g_state.renderer->getPageSize(g_state.currentPage);
 				RECT renderRect = { 0, 0, pageSize.x, pageSize.y };
 				XFORM zoom{	.eM11 = g_state.milliScale / 1000.0f, .eM22 = g_state.milliScale / 1000.0f };
+
+				SaveDC(hdc);
 
 				SetGraphicsMode(hdc, GM_ADVANCED);
 				SetMapMode(hdc, MM_HIMETRIC);
@@ -755,12 +804,43 @@ LRESULT CALLBACK WndProc(HWND hWnd, UINT message, WPARAM wParam, LPARAM lParam)
 					TextOut(hdc, 0, 2000, _T("y"), 1);
 				}
 
+				// Render page info in bottom left corner of client rect
+				RestoreDC(hdc, -1);
+				if (g_state.showPageInfo) {
+					GetClientRect(hWnd, &g_state.pageInfoRect);
+
+					const fopif::PageInfo pi = g_state.renderer->getPageInfo(g_state.currentPage);
+					std::wstring pageInfo(std::format(_T("  Page {} ({}), {} x {} mm, {}  "),
+						pi.name, pi.index, pi.width / 100, pi.height / 100, pi.page_master
+					));
+
+					RECT infoTextRect = g_state.pageInfoRect;
+					DTTOPTS dttopts = { .dwSize = sizeof(dttopts), .dwFlags = DTT_CALCRECT };
+					HRESULT hr = DrawThemeTextEx(g_state.hPageInfoTheme, hdc, TTP_STANDARD, TTSS_NORMAL, pageInfo.c_str(), -1,
+						DT_SINGLELINE | DT_NOPREFIX | DT_CALCRECT, &infoTextRect, &dttopts);
+					if (FAILED(hr)) {
+						throw std::runtime_error(std::format("HR: 0x{:08x}", hr));
+					}
+
+					g_state.pageInfoRect.right = infoTextRect.right;
+					g_state.pageInfoRect.top = g_state.pageInfoRect.bottom - (infoTextRect.bottom - infoTextRect.top) / 2 * 3;
+					DrawThemeBackgroundEx(g_state.hPageInfoTheme, hdc, TTP_STANDARD, TTSS_NORMAL, &g_state.pageInfoRect, 0);
+					DrawThemeText(g_state.hPageInfoTheme, hdc, TTP_STANDARD, TTSS_NORMAL, pageInfo.c_str(), -1,
+						DT_SINGLELINE | DT_NOPREFIX | DT_VCENTER | DT_CENTER, 0, &g_state.pageInfoRect);
+				}
+
 			} catch (const std::exception& ex) {
 				OutputDebugStringA(ex.what());
 			} catch (...) {
 				OutputDebugStringW(L"Unhandled exception while painting window.\n");
 			}
+
+			EndPaint(hWnd, &ps);
 		}
+		break;
+	case WM_THEMECHANGED:
+		CloseThemeData(g_state.hPageInfoTheme);
+		g_state.hPageInfoTheme = OpenThemeData(hWnd, _T("Tooltip"));
 		break;
 	case WM_MOUSEWHEEL:
 		{
@@ -797,6 +877,7 @@ LRESULT CALLBACK WndProc(HWND hWnd, UINT message, WPARAM wParam, LPARAM lParam)
 			MessageBox(hWnd, _T("The print job failed."), _T("Print"), MB_OK | MB_ICONERROR);
 		break;
 	case WM_DESTROY:
+		CloseThemeData(g_state.hPageInfoTheme);
 		if (g_state.printThread != INVALID_HANDLE_VALUE) {
 			WaitForSingleObject(g_state.printThread, INFINITE);
 			CloseHandle(g_state.printThread);
