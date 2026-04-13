@@ -162,7 +162,7 @@ namespace fopif
 
 	void Renderer::renderToDC(const HDC dstDC)
 	{
-		renderToDC(dstDC, std::make_pair(1, getPageCount()));
+		renderToDC(dstDC, std::make_pair(0, getPageCount() - 1));
 	}
 
 	void Renderer::renderToDC(const HDC dstDC, const std::pair<size_t, size_t> pageRange)
