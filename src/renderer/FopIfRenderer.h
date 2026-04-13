@@ -54,6 +54,6 @@ namespace fopif
 		/* handler for rendering */
 		RenderSAXHandler* renderHandler;
 
-		void freeInputBuffer();
+		void freeInputBuffer() noexcept;
 	};
 }

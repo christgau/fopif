@@ -28,17 +28,17 @@ namespace fopif
 			return E_FAIL;
 		}
 
-		long STDMETHODCALLTYPE QueryInterface(const struct _GUID&, void**)
+		long STDMETHODCALLTYPE QueryInterface(const struct _GUID&, void**) noexcept
 		{
 			return 0;
 		}
 
-		unsigned long STDMETHODCALLTYPE AddRef()
+		unsigned long STDMETHODCALLTYPE AddRef() noexcept
 		{
 			return InterlockedIncrement(&refCount);
 		}
 
-		unsigned long STDMETHODCALLTYPE Release()
+		unsigned long STDMETHODCALLTYPE Release() noexcept
 		{
 			return InterlockedDecrement(&refCount);
 		}
@@ -176,7 +176,7 @@ namespace fopif
 		this->parser->parse(this->input);
 	}
 
-	void Renderer::freeInputBuffer()
+	void Renderer::freeInputBuffer() noexcept
 	{
 		if (this->input.vt != (VT_ARRAY | VT_UI1) || this->input.parray == nullptr)
 			return;

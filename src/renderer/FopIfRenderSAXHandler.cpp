@@ -66,7 +66,7 @@ HRESULT STDMETHODCALLTYPE RenderSAXHandler::characters(const wchar_t __RPC_FAR* 
 	return S_OK;
 }
 
-void RenderSAXHandler::drawBorderRectLine(RECT r, fopif::borderProps_t props)
+void RenderSAXHandler::drawBorderRectLine(RECT r, fopif::borderProps_t props) noexcept
 {
 	const int width = (int) ((props.width * 1.0) / (MILLIPOINT_TO_HUNDERDTH_INCH * 1.0));
 
@@ -362,7 +362,7 @@ void RenderSAXHandler::processClipRectEnd()
 	restoreCliprect(change.cliprect);
 }
 
-void RenderSAXHandler::processContentStart()
+void RenderSAXHandler::processContentStart() noexcept
 {
 	textBuffer.clear();
 }
@@ -459,7 +459,7 @@ void RenderSAXHandler::processImageStart(ISAXAttributes *attrs)
 	}
 }
 
-void RenderSAXHandler::processImageEnd()
+void RenderSAXHandler::processImageEnd() noexcept
 {
 
 }

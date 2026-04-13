@@ -18,10 +18,10 @@ public:
 	~RenderSAXHandler(void);
 
 	/* set the DC where a page should be rendered into */
-	void setDC(HDC DC) { renderDC = DC; };
+    void setDC(HDC DC) noexcept { renderDC = DC; };
 
 	/* set the number of the page that is going to be rendered */
-	void setRenderPageRange(const std::pair<size_t, size_t> range)
+	void setRenderPageRange(const std::pair<size_t, size_t> range) noexcept
 	{ 
 		renderPageRange = range; 
 		currentPage = 0;
@@ -110,7 +110,7 @@ protected:
 	/* processing methods */
 	void processBorderRectStart(ISAXAttributes *attrs);
 
-	void processContentStart();
+	void processContentStart() noexcept;
 
 	void processClipRectStart(ISAXAttributes *attrs);
 	void processClipRectEnd();
@@ -118,7 +118,7 @@ protected:
 	void processFontStart(ISAXAttributes *attrs);
 
 	void processImageStart(ISAXAttributes *attrs);
-	void processImageEnd();
+	void processImageEnd() noexcept;
 
 	void processLineStart(ISAXAttributes *attrs);
 
@@ -137,7 +137,7 @@ protected:
 	void addCharsToTextBuffer(const std::wstring s);
 
 	/* draw a part of a border rect */
-	void drawBorderRectLine(RECT r, fopif::borderProps_t props);
+	void drawBorderRectLine(RECT r, fopif::borderProps_t props) noexcept;
 
 	/* draw a line with the given style and width */
 	void drawLine(RECT r, fopif::lineStyle_t style, const int width, const COLORREF color) noexcept;
