@@ -73,7 +73,9 @@ long FOPIFPRINTDLL_API fopIfPrintFileW(LPWSTR lpFileName, HDC hdc)
 		renderer.setImageBasePath(imgBaseFilePath);
 		renderer.setFileSource(lpFileName);
 		renderer.renderToDC(hdc);
-	} catch (...) {
+	} catch (const std::exception& ex) {
+		OutputDebugStringW(_T("Exception in fopIfPrintFileW: "));
+		OutputDebugStringW(std::wstring(ex.what(), ex.what() + strlen(ex.what())).c_str());
 		return -1;
 	}
 

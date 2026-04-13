@@ -168,12 +168,21 @@ static void SetCurrentPage(size_t pageNumber)
 		const POINT pageSize = g_state.renderer->getPageSize(g_state.currentPage);
 		const RECT pageRect = { 0, 0, pageSize.x, pageSize.y };
 		const HDC hdcMeta = CreateEnhMetaFileW(NULL, NULL, &pageRect, NULL);
+		if (hdcMeta == NULL) {
+			OutputDebugString(_T("Could not create enhanced metafile DC for page rendering cache.\n"));
+			return;
+		}
 
 		std::lock_guard<std::mutex> lock(g_state.rendererMutex);
 		g_state.renderer->renderToDC(hdcMeta, std::make_pair(g_state.currentPage, g_state.currentPage));
 		const HENHMETAFILE hemf = CloseEnhMetaFile(hdcMeta);
 		g_state.pageRenderCache.at(g_state.currentPage) = hemf;
 	}
+
+#ifdef _DEBUG
+	const POINT pageSize = g_state.renderer->getPageSize(pageNumber);
+	OutputDebugString(std::format(_T("Page {}: size {} x {}"), pageNumber, pageSize.x, pageSize.y).c_str());
+#endif
 
 	ApplyZoomMode(g_state.hMainWnd);
 	UpdateWindowTitle();
