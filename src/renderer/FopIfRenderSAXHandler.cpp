@@ -125,8 +125,8 @@ void RenderSAXHandler::drawLine(RECT r, fopif::lineStyle_t style, const int widt
 			const double length = sqrt(dx*dx*1.0 + dy*dy*1.0);
 			
 			/* get offsets that are perpendicular to line orientation */
-			const int offsetX = (int) ((dy * 1.0 / length) * penSpec.lopnWidth.x);
-			const int offsetY = (int) ((dx * 1.0 / length) * penSpec.lopnWidth.x);
+			const int offsetX = static_cast<int>(((dy * 1.0 / length) * penSpec.lopnWidth.x));
+			const int offsetY = static_cast<int>(((dx * 1.0 / length) * penSpec.lopnWidth.x));
 
 			/* draw the double line */
 			MoveToEx(renderDC, r.left - offsetX, r.top - offsetY, NULL);
@@ -446,7 +446,7 @@ void RenderSAXHandler::processImageStart(ISAXAttributes *attrs)
 		// This is Windows-specific since file path on Windows a path
 		// starting with "/" does not represent an absolute path
 		// (at least from ::path perspective).
-		size_t offset = wcsncmp(value, _T("file:///"), 8) ? 0 : 8;
+		const size_t offset = wcsncmp(value, _T("file:///"), 8) ? 0 : 8;
 		std::filesystem::path filename(std::wstring(value + offset, nch - offset));
 		if (filename.is_relative()) {
 			filename = this->imgBasePath / filename;
@@ -454,7 +454,7 @@ void RenderSAXHandler::processImageStart(ISAXAttributes *attrs)
 		}
 
 		filename.make_preferred();
-		RECT r = getFopIfRect(attrs, MILLIPOINT_TO_HUNDERDTH_INCH);
+		const RECT r = getFopIfRect(attrs, MILLIPOINT_TO_HUNDERDTH_INCH);
 		imageRenderer.drawImage(filename, renderDC,	getFopIfRect(attrs, MILLIPOINT_TO_HUNDERDTH_INCH));
 	}
 }
@@ -492,7 +492,7 @@ void RenderSAXHandler::processLineStart(ISAXAttributes *attrs)
 
 void RenderSAXHandler::processRectStart(ISAXAttributes* attrs)
 {
-	RECT r = getFopIfRect(attrs, MILLIPOINT_TO_HUNDERDTH_INCH);
+	const RECT r = getFopIfRect(attrs, MILLIPOINT_TO_HUNDERDTH_INCH);
 	COLORREF color = fopif::stringToLineStyle(getStringAttributeValue(attrs, FOP_FILL_ATTR.data()));
 	HBRUSH brush = CreateSolidBrush(color);
 	if (!brush)
@@ -560,7 +560,7 @@ void RenderSAXHandler::processTextEnd()
 		/* use fast textout if possible */
 		if (textWordSpacing == NO_WORD_SPACING && textLetterSpacing == NO_LETTER_SPACING)
 		{
-			TextOut(renderDC, textPos.x, textPos.y, textBuffer.data(), textBuffer.length());
+			TextOut(renderDC, textPos.x, textPos.y, textBuffer.data(), static_cast<int>(textBuffer.length()));
 		}
 		else {
 
