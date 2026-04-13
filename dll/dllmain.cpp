@@ -8,22 +8,19 @@
 static LPWSTR imgBaseFilePath = NULL;
 
 /* entry point */
-BOOL APIENTRY DllMain(HMODULE hModule, DWORD ul_reason_for_call, LPVOID lpReserved)
+BOOL APIENTRY DllMain(HMODULE hModule, DWORD ul_reason_for_call, LPVOID lpReserved) noexcept
 {
 	switch (ul_reason_for_call)
 	{
 		case DLL_PROCESS_ATTACH:
 		case DLL_THREAD_ATTACH:
-			CoInitialize(NULL);
+		case DLL_THREAD_DETACH:
 			break;
 		case DLL_PROCESS_DETACH:
 			if (imgBaseFilePath) {
 				free(imgBaseFilePath);
 				imgBaseFilePath = NULL;
 			}
-			/* intended fall through (!) */
-		case DLL_THREAD_DETACH:
-			CoUninitialize();
 			break;
 	}
 
