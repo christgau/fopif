@@ -35,9 +35,6 @@ BOOL APIENTRY DllMain(HMODULE hModule, DWORD ul_reason_for_call, LPVOID lpReserv
 
 long FOPIFPRINTDLL_API fopIfPrintFileA(LPCSTR lpFileName, HDC hdc)
 {
-	LPWSTR wideFn;
-	size_t fnLen;
-	int convRet, retval;
 
 	/* check for valid pointer to file name */
 	if (lpFileName == NULL)
@@ -54,9 +51,14 @@ long FOPIFPRINTDLL_API fopIfPrintFileA(LPCSTR lpFileName, HDC hdc)
 		return -1;
 	}
 
-	/* convert and call Unicode function */
-	wideFn = (LPWSTR) calloc(fnLen + 1, sizeof(*wideFn));
-	convRet = MultiByteToWideChar(CP_ACP, 0, lpFileName, (int) fnLen + 1, wideFn, (int) fnLen);
+	/* convert and call Unicode function (allocate twice of the string length and hope for the best) */
+	const LPWSTR wideFn = (LPWSTR) calloc(2 * fnLen + 1, sizeof(*wideFn));
+	const int convRet = MultiByteToWideChar(CP_ACP, 0, lpFileName, (int) fnLen + 1, wideFn, 2 * (int) fnLen);
+	if (convRet == 0)
+	{
+		free(wideFn);
+		return -1;
+	}
 
 	const long retval = fopIfPrintFileW(wideFn, hdc);
 
