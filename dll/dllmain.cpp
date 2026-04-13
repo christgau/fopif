@@ -33,7 +33,7 @@ BOOL APIENTRY DllMain(HMODULE hModule, DWORD ul_reason_for_call, LPVOID lpReserv
 /*******************************************************************/
 /* export function implementation */
 
-int FOPIFPRINTDLL_API fopIfPrintFileA(LPCSTR lpFileName, HDC hdc)
+long FOPIFPRINTDLL_API fopIfPrintFileA(LPCSTR lpFileName, HDC hdc)
 {
 	LPWSTR wideFn;
 	size_t fnLen;
@@ -47,8 +47,8 @@ int FOPIFPRINTDLL_API fopIfPrintFileA(LPCSTR lpFileName, HDC hdc)
 	}
 
 	/* get length of filename string and return error if it is too long */
-	fnLen = strnlen(lpFileName, MAX_PATH);
-	if (fnLen == MAX_PATH) 
+	const size_t fnLen = strlen(lpFileName);
+	if (fnLen >= MAX_PATH - 1)
 	{
 		SetLastError(ERROR_BUFFER_OVERFLOW);
 		return -1;
@@ -58,7 +58,7 @@ int FOPIFPRINTDLL_API fopIfPrintFileA(LPCSTR lpFileName, HDC hdc)
 	wideFn = (LPWSTR) calloc(fnLen + 1, sizeof(*wideFn));
 	convRet = MultiByteToWideChar(CP_ACP, 0, lpFileName, (int) fnLen + 1, wideFn, (int) fnLen);
 
-	retval = fopIfPrintFileW(wideFn, hdc);
+	const long retval = fopIfPrintFileW(wideFn, hdc);
 
 	/* release memory */
 	free(wideFn);
@@ -66,7 +66,7 @@ int FOPIFPRINTDLL_API fopIfPrintFileA(LPCSTR lpFileName, HDC hdc)
 	return retval;
 }
 
-int FOPIFPRINTDLL_API fopIfPrintFileW(LPWSTR lpFileName, HDC hdc)
+long FOPIFPRINTDLL_API fopIfPrintFileW(LPWSTR lpFileName, HDC hdc)
 {
 	fopif::Renderer renderer;
 
@@ -78,7 +78,7 @@ int FOPIFPRINTDLL_API fopIfPrintFileW(LPWSTR lpFileName, HDC hdc)
 		return -1;
 	}
 
-	return renderer.getPageCount();
+	return static_cast<long>(renderer.getPageCount());
 }
 
 void FOPIFPRINTDLL_API fopIfSetImageBaseDir(LPCWSTR basePath)

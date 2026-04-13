@@ -33,7 +33,7 @@ struct {
 	std::mutex rendererMutex;
 	HANDLE printThread = INVALID_HANDLE_VALUE;
 	// current page index
-	int currentPage = 0;
+	size_t currentPage = 0;
 	// zoom factor in milli-units (1000 = 1.0)
 	unsigned milliScale = 1000;
 	// Zoom mode
@@ -66,7 +66,7 @@ struct {
 
 static void ApplyZoomMode(const HWND hWnd);
 static bool LoadFopIfFile(LPCWSTR lpcwsFilename);
-static void SetCurrentPage(int pageNumber);
+static void SetCurrentPage(size_t pageNumber);
 static FILETIME GetFileLastWriteTime(const std::filesystem::path& filepath);
 static void CALLBACK OnFileDirectoryChanged(PVOID lpParameter, BOOLEAN timerFired);
 static void PerformScroll(const HWND hWnd, const int direction, const WPARAM wParam, LONG& position, const LONG maxPosition);
@@ -155,12 +155,12 @@ int APIENTRY wWinMain(_In_ HINSTANCE hInstance,
 	return (int) msg.wParam;
 }
 
-static void SetCurrentPage(int pageNumber)
+static void SetCurrentPage(size_t pageNumber)
 {
 	if (g_state.renderer->getPageCount() == 0)
 		return;
 
-	g_state.currentPage = std::clamp(pageNumber, 0, g_state.renderer->getPageCount() - 1);
+	g_state.currentPage = std::clamp(pageNumber, static_cast<size_t>(0), g_state.renderer->getPageCount() - 1);
 	UpdateVisualPagePixelSize();
 
 	if (g_state.pageRenderCache.at(g_state.currentPage) == NULL) {
@@ -247,7 +247,7 @@ static bool PerformZoom(HWND hWnd, bool zoomIn)
 	size_t i = 0;
 	for (; i < defaultZoomLevels.size() && g_state.milliScale > defaultZoomLevels[i]; ++i);
 
-	const size_t new_i = std::clamp(zoomIn ? i + 1 : (i > 0 ? i - 1 : 0U), 0U, defaultZoomLevels.size() - 1);
+	const size_t new_i = std::clamp(zoomIn ? i + 1 : (i > 0 ? i - 1 : 0U), static_cast<size_t>(0), defaultZoomLevels.size() - 1);
 	if (new_i != i) {
 		g_state.milliScale = defaultZoomLevels[new_i];
 		g_state.zoomMode = g_state.ZOOMMODE_DEFAULT;
@@ -452,7 +452,7 @@ static bool LoadFopIfFile(LPCWSTR lpcwsFilename)
 		g_state.fileName = lpcwsFilename;
 		g_state.renderer->setFileSource(g_state.fileName);
 
-		for (int i = 0; i < g_state.renderer->getPageCount(); ++i) {
+		for (size_t i = 0; i < g_state.renderer->getPageCount(); ++i) {
 			g_state.pageRenderCache.push_back(NULL);
 		}
 

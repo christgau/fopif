@@ -165,7 +165,7 @@ namespace fopif
 		renderToDC(dstDC, std::make_pair(1, getPageCount()));
 	}
 
-	void Renderer::renderToDC(const HDC dstDC, const std::pair<int, int> pageRange)
+	void Renderer::renderToDC(const HDC dstDC, const std::pair<size_t, size_t> pageRange)
 	{
 		if (pageRange.first < 0 || pageRange.second > getPageCount() - 1 || pageRange.first > pageRange.second)
 			throw std::out_of_range("Invalid page range for rendering.");

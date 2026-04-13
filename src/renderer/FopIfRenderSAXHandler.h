@@ -21,7 +21,7 @@ public:
 	void setDC(HDC DC) { renderDC = DC; };
 
 	/* set the number of the page that is going to be rendered */
-	void setRenderPageRange(const std::pair<int, int> range) 
+	void setRenderPageRange(const std::pair<size_t, size_t> range)
 	{ 
 		renderPageRange = range; 
 		currentPage = 0;
@@ -158,8 +158,8 @@ private:
 	HDC renderDC;
 
 	/* the number of the page that should be rendered */
-	std::pair<int, int> renderPageRange;
-	int currentPage;
+	std::pair<size_t, size_t> renderPageRange;
+	size_t currentPage;
 
 	/* text processing properties */
 	bool textProcessing;

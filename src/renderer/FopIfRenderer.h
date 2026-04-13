@@ -17,7 +17,7 @@ namespace fopif
 		~Renderer();
 
 		/* return the number pages within the FOP-IF */
-		int getPageCount() { return page_infos.size(); };
+		size_t getPageCount() { return page_infos.size(); };
 
 		/* set a file as source */
 		void setFileSource(const std::filesystem::path filename);
@@ -27,11 +27,11 @@ namespace fopif
 
 		/* render a certain page (range) to the device context */
 		void renderToDC(const HDC dstDC);
-		void renderToDC(const HDC dstDC, const std::pair<int, int> pageRange);
+		void renderToDC(const HDC dstDC, const std::pair<size_t, size_t> pageRange);
 
 		/* get the size of a page in 0.01 millimeters */
-		POINT getPageSize(const int pageIndex) {
-			fopif::PageInfo page_info = page_infos.at(pageIndex);
+		POINT getPageSize(const size_t pageIndex) {
+			const fopif::PageInfo page_info = page_infos.at(pageIndex);
 			POINT retval(page_info.width, page_info.height);
 
 			return retval;
