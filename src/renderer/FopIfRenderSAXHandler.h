@@ -143,11 +143,7 @@ protected:
 	void drawLine(RECT r, fopif::lineStyle_t style, const int width, const COLORREF color) noexcept;
 
 	/* split a string containing ( ) */
-	void extractDualNumericParams(const std::wstring s, long& p1, long& p2);
-
-	/* set and unset the cliprect */
-	void setCliprect(RECT rect);
-	void restoreCliprect(const RECT rect);
+	void extractDualNumericParams(const std::wstring s, long& p1, long& p2, const bool secondIsOptional = false);
 
 	/* create new font from LogFont member currentFontSpec,
 	 * select the new font and delete the old one */
@@ -177,6 +173,10 @@ private:
 		RECT cliprect;
 	} viewChange_t;
 	std::stack <viewChange_t> viewChanges;
+
+	/* set and unset the cliprect */
+	void setCliprect(RECT rect, viewChange_t * viewPortChange);
+	void restoreCliprect(const RECT rect);
 
 	/*
 	std::stack<POINT> viewportOrgs;

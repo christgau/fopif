@@ -174,14 +174,23 @@ HRESULT STDMETHODCALLTYPE RenderSAXHandler::endElement(
 	return S_OK;
 }
 
-void RenderSAXHandler::extractDualNumericParams(const std::wstring s, long& p1, long& p2)
+void RenderSAXHandler::extractDualNumericParams(const std::wstring s, long& p1, long& p2, const bool secondIsOptional)
 {
 	const size_t start = s.find_first_of('(');
 	const size_t end = s.find_last_of(')');
 	const size_t delim = s.find_last_of(',');
 
-	if (start == std::wstring::npos || end == std::wstring::npos || delim == std::wstring::npos)
+	if (start == std::wstring::npos || end == std::wstring::npos)
 		throw std::invalid_argument("String does not contain dual numeric parameters");
+
+	if (delim == std::wstring::npos) {
+		if (secondIsOptional == false) {
+			throw std::invalid_argument("String does not contain second numeric parameter");
+		}
+
+		p1 = std::stol(s.substr(start + 1, end - start - 1));
+		return;
+	}
 
 	p1 = std::stol(s.substr(start + 1, delim - start - 1));
 	p2 = std::stol(s.substr(delim + 1, end - delim - 1));
@@ -339,7 +348,7 @@ void RenderSAXHandler::processBorderRectStart(ISAXAttributes *attrs)
 
 void RenderSAXHandler::processClipRectStart(ISAXAttributes *attrs)
 {
-	setCliprect(getFopIfRect(attrs, MILLIPOINT_TO_HUNDERDTH_INCH));
+	setCliprect(getFopIfRect(attrs, MILLIPOINT_TO_HUNDERDTH_INCH), nullptr);
 }
 
 void RenderSAXHandler::processClipRectEnd()
@@ -622,8 +631,8 @@ void RenderSAXHandler::processViewportStart(ISAXAttributes *attrs)
 				GetViewportOrgEx(renderDC, &pt);
 				change.origin = pt;
 
-				long x, y;
-				extractDualNumericParams(token, x, y);
+				long x = 0, y = 0;
+				extractDualNumericParams(token, x, y, true);
 				pt.x = static_cast<long>(x * 1.0f / MILLIPOINT_TO_HUNDERDTH_INCH);
 				pt.y = static_cast<long>(-y * 1.0f / MILLIPOINT_TO_HUNDERDTH_INCH);
 
@@ -664,7 +673,7 @@ void RenderSAXHandler::processViewportStart(ISAXAttributes *attrs)
 			r.right = static_cast<long>(r.right * 1.0f / MILLIPOINT_TO_HUNDERDTH_INCH);
 			r.bottom = static_cast<long>(-r.bottom * 1.0f / MILLIPOINT_TO_HUNDERDTH_INCH);
 
-			setCliprect(r);
+			setCliprect(r, &change);
 		}
 	}
 
@@ -711,14 +720,13 @@ void RenderSAXHandler::setImageBasePath(std::filesystem::path basepath)
 	imgBasePath = basepath.make_preferred();
 }
 
-void RenderSAXHandler::setCliprect(RECT rect)
+void RenderSAXHandler::setCliprect(RECT rect, viewChange_t* viewPortChange)
 {
 	viewChange change{ .setOrigin = false, .origin{0, 0}, .setClipRect = false, .cliprect{0, 0, 0, 0} };
 
 	/* save the old cliprect */
 	change.setClipRect = true;
 	GetClipBox(renderDC, &change.cliprect);
-	viewChanges.push(change);
 
 	/* convert logical coordinates of the rect  */
 	POINT a;
@@ -742,6 +750,14 @@ void RenderSAXHandler::setCliprect(RECT rect)
 		DeleteObject(rgn);
 	} else
 		OutputDebugString(_T("Could not set clip rgn"));
+
+	// fuse with viewPort change if the latter is provided
+	if (viewPortChange != nullptr) {
+		viewPortChange->setClipRect = change.setClipRect;
+		viewPortChange->cliprect = change.cliprect;
+	} else {
+		viewChanges.push(change);
+	}
 }
 
 
