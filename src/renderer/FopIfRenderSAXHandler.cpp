@@ -493,7 +493,7 @@ void RenderSAXHandler::processLineStart(ISAXAttributes *attrs)
 void RenderSAXHandler::processRectStart(ISAXAttributes* attrs)
 {
 	const RECT r = getFopIfRect(attrs, MILLIPOINT_TO_HUNDERDTH_INCH);
-	COLORREF color = fopif::stringToLineStyle(getStringAttributeValue(attrs, FOP_FILL_ATTR.data()));
+	const COLORREF color = fopif::colorStringToColorRef(getStringAttributeValue(attrs, FOP_FILL_ATTR.data()));
 	HBRUSH brush = CreateSolidBrush(color);
 	if (!brush)
 		throw std::runtime_error("Could not create brush for rectangle fill");
