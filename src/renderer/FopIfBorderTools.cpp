@@ -25,22 +25,26 @@ namespace fopif {
 	/* convert a atring to line style (case-insensitive) */
 	lineStyle_t stringToLineStyle(const std::wstring styleStr)
 	{
-		if (styleStr == fopif::RULE_STYLE_SOLID) {
+		std::wstring normalizedStyle = styleStr;
+		std::transform(normalizedStyle.begin(), normalizedStyle.end(), normalizedStyle.begin(),
+			[](wchar_t c) { return static_cast<wchar_t>(std::towlower(c)); });
+
+		if (normalizedStyle == fopif::RULE_STYLE_SOLID) {
 			return LT_SOLID;
 		}
-		else if (styleStr == fopif::RULE_STYLE_DOTTED) {
+		else if (normalizedStyle == fopif::RULE_STYLE_DOTTED) {
 			return LT_DOTTED;
 		}
-		else if (styleStr == fopif::RULE_STYLE_DASHED) {
+		else if (normalizedStyle == fopif::RULE_STYLE_DASHED) {
 			return LT_DASHED;
 		}
-		else if (styleStr == fopif::RULE_STYLE_DOUBLE) {
+		else if (normalizedStyle == fopif::RULE_STYLE_DOUBLE) {
 			return LT_DOUBLE;
 		}
-		else if (styleStr == fopif::RULE_STYLE_GROOVE) {
+		else if (normalizedStyle == fopif::RULE_STYLE_GROOVE) {
 			return LT_GROOVE;
 		}
-		else if (styleStr == fopif::RULE_STYLE_RIDGE) {
+		else if (normalizedStyle == fopif::RULE_STYLE_RIDGE) {
 			return LT_RIDGE;
 		}
 
