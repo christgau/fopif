@@ -644,116 +644,122 @@ LRESULT CALLBACK WndProc(HWND hWnd, UINT message, WPARAM wParam, LPARAM lParam)
 		{
 			PAINTSTRUCT ps;
 			HDC hdc = BeginPaint(hWnd, &ps);
+			const auto endPaint = [hWnd](PAINTSTRUCT* paintState) { EndPaint(hWnd, paintState); };
+			std::unique_ptr<PAINTSTRUCT, decltype(endPaint)> paintGuard(&ps, endPaint);
 
-			if (g_state.renderer == nullptr || g_state.renderer->getPageCount() == 0) {
-				EndPaint(hWnd, &ps);
-				break;
-			}
-
-			POINT pageSize = g_state.renderer->getPageSize(g_state.currentPage);
-			RECT renderRect = { 0, 0, pageSize.x, pageSize.y };
-			XFORM zoom{	.eM11 = g_state.milliScale / 1000.0f, .eM22 = g_state.milliScale / 1000.0f };    
-
-			SetGraphicsMode(hdc, GM_ADVANCED);
-			SetMapMode(hdc, MM_HIMETRIC);
-			
-			if (!SetWorldTransform(hdc, &zoom)) {
-				throw std::runtime_error("Could not set world transform");
-			}
-
-			POINT viewPortOriginOffset = { 0, -renderRect.bottom };
-
-			if (g_state.rotation > 0) {
-				XFORM rotate = { 0 };
-
-				// The eM11, eM12, eM21, and eM22 members of XFORM specify respectively, the 
-				// cosine, sine, negative sine, and cosine of the angle of rotation.
-				if (g_state.rotation == 3) {
-					// 90 degrees right
-					rotate.eM12 = 1.0f;
-					rotate.eM21 = -1.0f;
-					viewPortOriginOffset.x = -renderRect.right;
-					viewPortOriginOffset.y = -renderRect.bottom;
-				} else if (g_state.rotation == 2) {
-					// 180 degrees
-					rotate.eM11 = -1.0f;
-					rotate.eM22 = -1.0f;
-					viewPortOriginOffset.x = -renderRect.right;
-					viewPortOriginOffset.y = 0;
-				} else if (g_state.rotation == 1) {
-					// 270 degrees
-					rotate.eM12 = -1.0f;
-					rotate.eM21 = 1.0f;
-					viewPortOriginOffset.x = 0;
-					viewPortOriginOffset.y = 0;
+			try {
+				if (g_state.renderer == nullptr || g_state.renderer->getPageCount() == 0) {
+					break;
 				}
 
-				if (!ModifyWorldTransform(hdc, &rotate, MWT_LEFTMULTIPLY)) {
-					throw std::runtime_error("Could not modify world transform");
+				POINT pageSize = g_state.renderer->getPageSize(g_state.currentPage);
+				RECT renderRect = { 0, 0, pageSize.x, pageSize.y };
+				XFORM zoom{	.eM11 = g_state.milliScale / 1000.0f, .eM22 = g_state.milliScale / 1000.0f };
+
+				SetGraphicsMode(hdc, GM_ADVANCED);
+				SetMapMode(hdc, MM_HIMETRIC);
+
+				if (!SetWorldTransform(hdc, &zoom)) {
+					throw std::runtime_error("Could not set world transform");
 				}
-			}
 
-			// convert world transform from logical (1/100 mm) to device units (pixels)
-			LPtoDP(hdc, &viewPortOriginOffset, 1);
+				POINT viewPortOriginOffset = { 0, -renderRect.bottom };
 
-			// center page if dimension fits into view, operate in device units (pixels) from here on
-			if (g_state.clientRect.right > g_state.pagePixelSize.x) {
-				viewPortOriginOffset.x += (g_state.clientRect.right - g_state.pagePixelSize.x) / 2;
-			}
+				if (g_state.rotation > 0) {
+					XFORM rotate = { 0 };
 
-			if (g_state.clientRect.bottom > g_state.pagePixelSize.y) {
-				viewPortOriginOffset.y += (g_state.clientRect.bottom - g_state.pagePixelSize.y) / 2;
-			}
+					// The eM11, eM12, eM21, and eM22 members of XFORM specify respectively, the
+					// cosine, sine, negative sine, and cosine of the angle of rotation.
+					if (g_state.rotation == 3) {
+						// 90 degrees right
+						rotate.eM12 = 1.0f;
+						rotate.eM21 = -1.0f;
+						viewPortOriginOffset.x = -renderRect.right;
+						viewPortOriginOffset.y = -renderRect.bottom;
+					} else if (g_state.rotation == 2) {
+						// 180 degrees
+						rotate.eM11 = -1.0f;
+						rotate.eM22 = -1.0f;
+						viewPortOriginOffset.x = -renderRect.right;
+						viewPortOriginOffset.y = 0;
+					} else if (g_state.rotation == 1) {
+						// 270 degrees
+						rotate.eM12 = -1.0f;
+						rotate.eM21 = 1.0f;
+						viewPortOriginOffset.x = 0;
+						viewPortOriginOffset.y = 0;
+					}
 
-			// apply scroll offset
-			viewPortOriginOffset.x -= g_state.originScroll.x;
-			viewPortOriginOffset.y -= g_state.originScroll.y;	
-
-			if (!SetViewportOrgEx(hdc, viewPortOriginOffset.x, viewPortOriginOffset.y, NULL)) {
-				throw std::runtime_error("Could not set viewport origin");
-			}
-			Rectangle(hdc, renderRect.left, renderRect.top, renderRect.right, renderRect.bottom);
-
-			// Note that not using the render cache causes different results of the rendering
-			// depending on the zoom level. When rendering to the cache (EMF) the content rect
-			// is based on the input page size
-			constexpr bool useRenderCache = true;
-			if (useRenderCache) {
-				// Render cached page content (move page rectangle to origin = top left corner)
-				std::swap(renderRect.top, renderRect.bottom);
-				OffsetRect(&renderRect, 0, -pageSize.y);
-				if (!PlayEnhMetaFile(hdc, g_state.pageRenderCache.at(g_state.currentPage), &renderRect)) {
-					throw std::runtime_error("Could not render page from cache");
+					if (!ModifyWorldTransform(hdc, &rotate, MWT_LEFTMULTIPLY)) {
+						throw std::runtime_error("Could not modify world transform");
+					}
 				}
-			} else {
-				// For debugging: render directly from renderer each time
-				std::lock_guard<std::mutex> lock(g_state.rendererMutex);
-				g_state.renderer->renderToDC(hdc, { g_state.currentPage, g_state.currentPage });
+
+				// convert world transform from logical (1/100 mm) to device units (pixels)
+				LPtoDP(hdc, &viewPortOriginOffset, 1);
+
+				// center page if dimension fits into view, operate in device units (pixels) from here on
+				if (g_state.clientRect.right > g_state.pagePixelSize.x) {
+					viewPortOriginOffset.x += (g_state.clientRect.right - g_state.pagePixelSize.x) / 2;
+				}
+
+				if (g_state.clientRect.bottom > g_state.pagePixelSize.y) {
+					viewPortOriginOffset.y += (g_state.clientRect.bottom - g_state.pagePixelSize.y) / 2;
+				}
+
+				// apply scroll offset
+				viewPortOriginOffset.x -= g_state.originScroll.x;
+				viewPortOriginOffset.y -= g_state.originScroll.y;
+
+				if (!SetViewportOrgEx(hdc, viewPortOriginOffset.x, viewPortOriginOffset.y, NULL)) {
+					throw std::runtime_error("Could not set viewport origin");
+				}
+				Rectangle(hdc, renderRect.left, renderRect.top, renderRect.right, renderRect.bottom);
+
+				// Note that not using the render cache causes different results of the rendering
+				// depending on the zoom level. When rendering to the cache (EMF) the content rect
+				// is based on the input page size
+				constexpr bool useRenderCache = true;
+				if (useRenderCache) {
+					// Render cached page content (move page rectangle to origin = top left corner)
+					std::swap(renderRect.top, renderRect.bottom);
+					OffsetRect(&renderRect, 0, -pageSize.y);
+					if (!PlayEnhMetaFile(hdc, g_state.pageRenderCache.at(g_state.currentPage), &renderRect)) {
+						throw std::runtime_error("Could not render page from cache");
+					}
+				} else {
+					// For debugging: render directly from renderer each time
+					std::lock_guard<std::mutex> lock(g_state.rendererMutex);
+					g_state.renderer->renderToDC(hdc, { g_state.currentPage, g_state.currentPage });
+				}
+
+				constexpr bool debugDraw = false;
+				if (debugDraw) {
+					// draw origin marker
+					SetBkMode(hdc, TRANSPARENT);
+					SelectObject(hdc, GetStockObject(DC_PEN));
+					SetDCPenColor(hdc, RGB(255, 0, 0));
+					MoveToEx(hdc, -2 * 72, 0, NULL); LineTo(hdc, 2 * 72, 0);
+					SetDCPenColor(hdc, RGB(0, 0, 255));
+					MoveToEx(hdc, 0, -2 * 72, NULL); LineTo(hdc, 0, 2 * 72);
+					SetDCPenColor(hdc, RGB(0, 255, 0));
+					SelectObject(hdc, GetStockObject(HOLLOW_BRUSH));
+					Ellipse(hdc, -72, 72, 72, -72);
+
+					// draw axes
+					SetDCPenColor(hdc, RGB(255, 0, 255));
+					MoveToEx(hdc, 0, 0, NULL); LineTo(hdc, 2000, 0);
+					TextOut(hdc, 2000, 0, _T("x"), 1);
+					SetDCPenColor(hdc, RGB(255, 0, 0));
+					MoveToEx(hdc, 0, 0, NULL); LineTo(hdc, 0, 2000);
+					TextOut(hdc, 0, 2000, _T("y"), 1);
+				}
+
+			} catch (const std::exception& ex) {
+				OutputDebugStringA(ex.what());
+			} catch (...) {
+				OutputDebugStringW(L"Unhandled exception while painting window.\n");
 			}
-
-			constexpr bool debugDraw = false;
-			if (debugDraw) {
-				// draw origin marker
-				SetBkMode(hdc, TRANSPARENT);
-				SelectObject(hdc, GetStockObject(DC_PEN));
-				SetDCPenColor(hdc, RGB(255, 0, 0));
-				MoveToEx(hdc, -2 * 72, 0, NULL); LineTo(hdc, 2 * 72, 0);
-				SetDCPenColor(hdc, RGB(0, 0, 255));
-				MoveToEx(hdc, 0, -2 * 72, NULL); LineTo(hdc, 0, 2 * 72);
-				SetDCPenColor(hdc, RGB(0, 255, 0));
-				SelectObject(hdc, GetStockObject(HOLLOW_BRUSH));
-				Ellipse(hdc, -72, 72, 72, -72);
-
-				// draw axes
-				SetDCPenColor(hdc, RGB(255, 0, 255));
-				MoveToEx(hdc, 0, 0, NULL); LineTo(hdc, 2000, 0);
-				TextOut(hdc, 2000, 0, _T("x"), 1);
-				SetDCPenColor(hdc, RGB(255, 0, 0));
-				MoveToEx(hdc, 0, 0, NULL); LineTo(hdc, 0, 2000);
-				TextOut(hdc, 0, 2000, _T("y"), 1);
-			}
-
-			EndPaint(hWnd, &ps);
 		}
 		break;
 	case WM_MOUSEWHEEL:
