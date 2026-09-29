@@ -130,10 +130,13 @@ int APIENTRY wWinMain(_In_ HINSTANCE hInstance,
 	}
 
 	int nArgs = 0;
-	const LPWSTR *szArglist = CommandLineToArgvW(GetCommandLineW(), &nArgs);
+	LPWSTR* szArglist = CommandLineToArgvW(GetCommandLineW(), &nArgs);
 	if (szArglist != nullptr && nArgs > 1) {
 		LoadFopIfFile(szArglist[1]);
 		SetCurrentPage(0);
+	}
+	if (szArglist != nullptr) {
+		LocalFree(szArglist);
 	}
 
 	ShowWindow(g_state.hMainWnd, nCmdShow);
