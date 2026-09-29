@@ -191,12 +191,20 @@ namespace fopif
 
 	void Renderer::renderToDC(const HDC dstDC)
 	{
+		if (getPageCount() == 0)
+			throw std::out_of_range("Cannot render a document without pages.");
+
 		renderToDC(dstDC, std::make_pair(0, getPageCount() - 1));
 	}
 
 	void Renderer::renderToDC(const HDC dstDC, const std::pair<size_t, size_t> pageRange)
 	{
-		if (pageRange.first < 0 || pageRange.second > getPageCount() - 1 || pageRange.first > pageRange.second)
+		if (getPageCount() == 0)
+			throw std::out_of_range("Cannot render a document without pages.");
+
+		const size_t pageCount = getPageCount();
+		if (pageRange.first >= pageCount || pageRange.second >= pageCount ||
+			pageRange.first > pageRange.second)
 			throw std::out_of_range("Invalid page range for rendering.");
 
 		/* set render target */
