@@ -117,24 +117,32 @@ namespace fopif
 
 		/* convert to bitmap for GDI */
 		IWICFormatConverter* converter = NULL;
-		m_pIWICFactory->CreateFormatConverter(&converter);
-		if (FAILED(hr)) {
-			scaler->Release();
+		hr = m_pIWICFactory->CreateFormatConverter(&converter);
+		if (FAILED(hr) || converter == nullptr) {
+			if (scaler) scaler->Release();
 			originalBitmapSource->Release();
 			frame->Release();
 			decoder->Release();
 			throw std::runtime_error("Could not create format converter");
 		}
 
-		converter->Initialize(
+		hr = converter->Initialize(
 			scaleImages ? scaler : originalBitmapSource, GUID_WICPixelFormat32bppPBGRA,
 			WICBitmapDitherTypeNone, NULL, 0.0,
 			WICBitmapPaletteTypeCustom);
+		if (FAILED(hr)) {
+			if (scaler) scaler->Release();
+			converter->Release();
+			originalBitmapSource->Release();
+			frame->Release();
+			decoder->Release();
+			throw std::runtime_error("Could not initialize format converter");
+		}
 
-		IWICBitmapSource* renderBitmapSource;
+		IWICBitmapSource* renderBitmapSource = nullptr;
 		hr = converter->QueryInterface(IID_PPV_ARGS(&renderBitmapSource));
 		if (FAILED(hr)) {
-			scaler->Release();
+			if (scaler) scaler->Release();
 			converter->Release();
 			originalBitmapSource->Release();
 			frame->Release();
@@ -145,7 +153,7 @@ namespace fopif
 		UINT width, height;
 		if (FAILED(renderBitmapSource->GetSize(&width, &height))) {
 			renderBitmapSource->Release();
-			scaler->Release();
+			if (scaler) scaler->Release();
 			converter->Release();
 			originalBitmapSource->Release();
 			frame->Release();
@@ -169,7 +177,7 @@ namespace fopif
 		HBITMAP h_bmp = CreateDIBSection(drawDC, &bminfo, DIB_RGB_COLORS, &pvImageBits, NULL, 0);
 		if (h_bmp == NULL) {
 			renderBitmapSource->Release();
-			scaler->Release();
+			if (scaler) scaler->Release();
 			converter->Release();
 			originalBitmapSource->Release();
 			frame->Release();
@@ -181,7 +189,7 @@ namespace fopif
 		if (FAILED(hr)) {
 			DeleteObject(h_bmp);
 			renderBitmapSource->Release();
-			scaler->Release();
+			if (scaler) scaler->Release();
 			converter->Release();
 			originalBitmapSource->Release();
 			frame->Release();
@@ -190,13 +198,37 @@ namespace fopif
 		}
 
 		HDC bmpDC = CreateCompatibleDC(drawDC);
-		HBITMAP old_bmp = static_cast<HBITMAP>(SelectObject(bmpDC, h_bmp));
-		StretchBlt(
+		if (bmpDC == nullptr) {
+			DeleteObject(h_bmp);
+			renderBitmapSource->Release();
+			if (scaler) scaler->Release();
+			converter->Release();
+			originalBitmapSource->Release();
+			frame->Release();
+			decoder->Release();
+			throw std::runtime_error("Could not create compatible device context");
+		}
+
+		const HGDIOBJ oldObject = SelectObject(bmpDC, h_bmp);
+		if (oldObject == nullptr || oldObject == HGDI_ERROR) {
+			DeleteDC(bmpDC);
+			DeleteObject(h_bmp);
+			renderBitmapSource->Release();
+			if (scaler) scaler->Release();
+			converter->Release();
+			originalBitmapSource->Release();
+			frame->Release();
+			decoder->Release();
+			throw std::runtime_error("Could not select image bitmap");
+		}
+
+		const HBITMAP old_bmp = static_cast<HBITMAP>(oldObject);
+		const BOOL blitSucceeded = StretchBlt(
 			drawDC, drawRect.left, drawRect.bottom, std::abs(drawRect.right - drawRect.left), std::abs(drawRect.bottom - drawRect.top),
 			bmpDC, 0, 0, width, height, SRCCOPY);
 
-		DeleteObject(h_bmp);
 		SelectObject(bmpDC, old_bmp);
+		DeleteObject(h_bmp);
 		DeleteDC(bmpDC);
 		renderBitmapSource->Release();
 		if (scaler) {
@@ -206,5 +238,8 @@ namespace fopif
 		originalBitmapSource->Release();
 		frame->Release();
 		decoder->Release();
+
+		if (!blitSucceeded)
+			throw std::runtime_error("Could not draw image bitmap");
 	}
 }
