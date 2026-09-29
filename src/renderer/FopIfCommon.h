@@ -2,11 +2,18 @@
 
 #include <string>
 #include <string_view>
+#include <cstddef>
 #include <stdint.h>
 
 #include "stdafx.h"
 
 namespace fopif {
+	inline bool saxStringEquals(const wchar_t* value, int length, std::wstring_view expected) noexcept
+	{
+		return (value != nullptr) && (length >= 0) &&
+			(std::wstring_view(value, static_cast<std::size_t>(length)) == expected);
+	}
+
 	typedef struct {
 		// Name of the page, usually the "page number"
 		std::wstring name;

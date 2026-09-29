@@ -158,23 +158,23 @@ HRESULT STDMETHODCALLTYPE RenderSAXHandler::endElement(
 	const wchar_t __RPC_FAR* pwchRawName, int cchRawName)
 {
 	try {
-		if (wcsncmp(pwchNamespaceUri, FOP_IF_NAMESPACE_URI.data(), cchNamespaceUri) == 0)
+		if (saxStringEquals(pwchNamespaceUri, cchNamespaceUri, FOP_IF_NAMESPACE_URI))
 		{
 			/* process these element ends only when processing a page */
 			if (hasToRenderCurrentPage())
 			{
-				if (wcsncmp(pwchLocalName, FOP_IF_ELEMENT_TEXT.data(), cchLocalName) == 0)
+				if (saxStringEquals(pwchLocalName, cchLocalName, FOP_IF_ELEMENT_TEXT))
 					processTextEnd();
-				else if (wcsncmp(pwchLocalName, FOP_IF_ELEMENT_VIEWPORT.data(), cchLocalName) == 0)
+				else if (saxStringEquals(pwchLocalName, cchLocalName, FOP_IF_ELEMENT_VIEWPORT))
 					processViewportEnd();
-				else if (wcsncmp(pwchLocalName, FOP_IF_ELEMENT_GROUP.data(), cchLocalName) == 0)
+				else if (saxStringEquals(pwchLocalName, cchLocalName, FOP_IF_ELEMENT_GROUP))
 					processViewportEnd();
-				else if (wcsncmp(pwchLocalName, FOP_IF_ELEMENT_CLIP_RECT.data(), cchLocalName) == 0)
+				else if (saxStringEquals(pwchLocalName, cchLocalName, FOP_IF_ELEMENT_CLIP_RECT))
 					processClipRectEnd();
 			}
 
 			/* always process page ends */
-			if (wcsncmp(pwchLocalName, FOP_IF_ELEMENT_PAGE.data(), cchLocalName) == 0)
+			if (saxStringEquals(pwchLocalName, cchLocalName, FOP_IF_ELEMENT_PAGE))
 				processPageEnd();
 		}
 
@@ -222,17 +222,15 @@ POINT RenderSAXHandler::getFopPoint(ISAXAttributes *attrs)
 		if (FAILED(attrs->getName(i, &uri, &ncUri, &localName, &ncLocalName, &qName, &ignored)))
 			throw std::runtime_error("Could not get attribute name");
 
-		if (wcsncmp(uri, FOP_IF_NAMESPACE_URI.data(), ncUri) == 0) {
-			int nch_value;
-			if (FAILED(attrs->getValue(i, &value, &nch_value)))
-				throw std::runtime_error("Could not get attribute value");
+		int nch_value;
+		if (FAILED(attrs->getValue(i, &value, &nch_value)))
+			throw std::runtime_error("Could not get attribute value");
 
-			if (wcsncmp(localName, FOP_POS_ATTR_X.data(), ncLocalName) == 0)
-				retval.x = std::stol(std::wstring(value, nch_value));
-			else if (wcsncmp(localName, FOP_POS_ATTR_Y.data(), ncLocalName) == 0)
-				/* NOTE: negation is intentionally here */
-				retval.y = -std::stol(std::wstring(value, nch_value));
-		}
+		if (saxStringEquals(localName, ncLocalName, FOP_POS_ATTR_X))
+			retval.x = std::stol(std::wstring(value, nch_value));
+		else if (saxStringEquals(localName, ncLocalName, FOP_POS_ATTR_Y))
+			/* NOTE: negation is intentionally here */
+			retval.y = -std::stol(std::wstring(value, nch_value));
 	}
 
 	return retval;
@@ -267,13 +265,13 @@ RECT RenderSAXHandler::getFopIfRect(ISAXAttributes *attrs)
 		if (FAILED(attrs->getValue(i, &value, &nch_value)))
 			throw std::runtime_error("Could not get attribute value");
 
-		if (wcsncmp(FOP_POS_ATTR_X.data(), localName, nch_name) == 0)
+		if (saxStringEquals(localName, nch_name, FOP_POS_ATTR_X))
 			retval.left = std::stol(std::wstring(value, nch_value));
-		else if (wcsncmp(FOP_POS_ATTR_Y.data(), localName, nch_name) == 0)
+		else if (saxStringEquals(localName, nch_name, FOP_POS_ATTR_Y))
 			retval.top = std::stol(std::wstring(value, nch_value));
-		else if (wcsncmp(FOP_SIZE_ATTR_WIDTH.data(), localName, nch_name) == 0)
+		else if (saxStringEquals(localName, nch_name, FOP_SIZE_ATTR_WIDTH))
 			retval.right = std::stol(std::wstring(value, nch_value));
-		else if (wcsncmp(FOP_SIZE_ATTR_HEIGHT.data(), localName, nch_name) == 0)
+		else if (saxStringEquals(localName, nch_name, FOP_SIZE_ATTR_HEIGHT))
 			retval.bottom = std::stol(std::wstring(value, nch_value));
 	}
 
@@ -409,17 +407,17 @@ void RenderSAXHandler::processFontStart(ISAXAttributes *attrs)
 		FOP_FONT_ATTR_STYLE.data(), (int) FOP_FONT_ATTR_STYLE.size(),
 		&value, &nch))) {
 
-		if (wcsncmp(value, FOP_FONT_STYLE_NORMAL.data(), nch) == 0) {
+		if (saxStringEquals(value, nch, FOP_FONT_STYLE_NORMAL)) {
 			newFontSpec.lfWeight = FW_NORMAL;
 			newFontSpec.lfItalic = FALSE;
 			newFontSpec.lfStrikeOut = FALSE;
 		}
 
-		if (wcsncmp(value, FOP_FONT_STYLE_ITALIC.data(), nch) == 0) {
+		if (saxStringEquals(value, nch, FOP_FONT_STYLE_ITALIC)) {
 			newFontSpec.lfItalic = TRUE;
 		}
 
-		if (wcsncmp(value, FOP_FONT_STYLE_OBLIQUE.data(), nch) == 0) {
+		if (saxStringEquals(value, nch, FOP_FONT_STYLE_OBLIQUE)) {
 			newFontSpec.lfWeight = FW_BOLD;
 		}
 	}
@@ -460,7 +458,7 @@ void RenderSAXHandler::processImageStart(ISAXAttributes *attrs)
 		// This is Windows-specific since file path on Windows a path
 		// starting with "/" does not represent an absolute path
 		// (at least from ::path perspective).
-		const size_t offset = wcsncmp(value, _T("file:///"), 8) ? 0 : 8;
+		const size_t offset = nch >= 8 && std::wstring_view(value, 8) == _T("file:///") ? 8 : 0;
 		std::filesystem::path filename(std::wstring(value + offset, nch - offset));
 		if (filename.is_relative()) {
 			filename = this->imgBasePath / filename;
@@ -782,34 +780,34 @@ HRESULT STDMETHODCALLTYPE RenderSAXHandler::startElement(
 	ISAXAttributes __RPC_FAR* pAttributes)
 {
 	try {
-		if (wcsncmp(pwchNamespaceUri, FOP_IF_NAMESPACE_URI.data(), cchNamespaceUri) == 0)
+		if (saxStringEquals(pwchNamespaceUri, cchNamespaceUri, FOP_IF_NAMESPACE_URI))
 		{
 			/* always process page starts and font setups */
-			if (wcsncmp(pwchLocalName, FOP_IF_ELEMENT_PAGE.data(), cchLocalName) == 0)
+			if (saxStringEquals(pwchLocalName, cchLocalName, FOP_IF_ELEMENT_PAGE))
 				processPageStart(pAttributes);
-			else if (wcsncmp(pwchLocalName, FOP_IF_ELEMENT_FONT.data(), cchLocalName) == 0)
+			else if (saxStringEquals(pwchLocalName, cchLocalName, FOP_IF_ELEMENT_FONT))
 				processFontStart(pAttributes);
 
 			/* process other nodes only when processing a current page (or all pages) */
 			if (hasToRenderCurrentPage())
 			{
-				if (wcsncmp(pwchLocalName, FOP_IF_ELEMENT_CONTENT.data(), cchLocalName) == 0)
+				if (saxStringEquals(pwchLocalName, cchLocalName, FOP_IF_ELEMENT_CONTENT))
 					processContentStart();
-				else if (wcsncmp(pwchLocalName, FOP_IF_ELEMENT_TEXT.data(), cchLocalName) == 0)
+				else if (saxStringEquals(pwchLocalName, cchLocalName, FOP_IF_ELEMENT_TEXT))
 					processTextStart(pAttributes);
-				else if (wcsncmp(pwchLocalName, FOP_IF_ELEMENT_LINE.data(), cchLocalName) == 0)
+				else if (saxStringEquals(pwchLocalName, cchLocalName, FOP_IF_ELEMENT_LINE))
 					processLineStart(pAttributes);
-				else if (wcsncmp(pwchLocalName, FOP_IF_ELEMENT_RECT.data(), cchLocalName) == 0)
+				else if (saxStringEquals(pwchLocalName, cchLocalName, FOP_IF_ELEMENT_RECT))
 					processRectStart(pAttributes);
-				else if (wcsncmp(pwchLocalName, FOP_IF_ELEMENT_VIEWPORT.data(), cchLocalName) == 0)
+				else if (saxStringEquals(pwchLocalName, cchLocalName, FOP_IF_ELEMENT_VIEWPORT))
 					processViewportStart(pAttributes);
-				else if (wcsncmp(pwchLocalName, FOP_IF_ELEMENT_BORDER_RECT.data(), cchLocalName) == 0)
+				else if (saxStringEquals(pwchLocalName, cchLocalName, FOP_IF_ELEMENT_BORDER_RECT))
 					processBorderRectStart(pAttributes);
-				else if (wcsncmp(pwchLocalName, FOP_IF_ELEMENT_IMAGE.data(), cchLocalName) == 0)
+				else if (saxStringEquals(pwchLocalName, cchLocalName, FOP_IF_ELEMENT_IMAGE))
 					processImageStart(pAttributes);
-				else if (wcsncmp(pwchLocalName, FOP_IF_ELEMENT_CLIP_RECT.data(), cchLocalName) == 0)
+				else if (saxStringEquals(pwchLocalName, cchLocalName, FOP_IF_ELEMENT_CLIP_RECT))
 					processClipRectStart(pAttributes);
-				else if (wcsncmp(pwchLocalName, FOP_IF_ELEMENT_GROUP.data(), cchLocalName) == 0)
+				else if (saxStringEquals(pwchLocalName, cchLocalName, FOP_IF_ELEMENT_GROUP))
 					processViewportStart(pAttributes);
 			}
 		}

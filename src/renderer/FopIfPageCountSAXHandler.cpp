@@ -66,15 +66,15 @@ HRESULT PageInfoSAXHandler::startElement(
 
 					std::wstring value(value_str, nch_value);
 
-					if (wcsncmp(name_str, _T("index"), nch_name) == 0) {
+					if (fopif::saxStringEquals(name_str, nch_name, _T("index"))) {
 						page_info.index = std::stoi(value);
-					} else if (wcsncmp(name_str, _T("name"), nch_name) == 0) {
+					} else if (fopif::saxStringEquals(name_str, nch_name, _T("name"))) {
 						page_info.name = value;
-					} else if (wcsncmp(name_str, _T("page-master-name"), nch_name) == 0) {
+					} else if (fopif::saxStringEquals(name_str, nch_name, _T("page-master-name"))) {
 						page_info.page_master = value;
-					} else if (wcsncmp(name_str, _T("width"), nch_name) == 0) {
+					} else if (fopif::saxStringEquals(name_str, nch_name, _T("width"))) {
 						page_info.width = (uint32_t) millipointToHundredMM(std::stoi(value));
-					} else if (wcsncmp(name_str, _T("height"), nch_name) == 0) {
+					} else if (fopif::saxStringEquals(name_str, nch_name, _T("height"))) {
 						page_info.height = (uint32_t) millipointToHundredMM(std::stoi(value));
 					}
 				}
