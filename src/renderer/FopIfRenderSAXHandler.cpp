@@ -127,6 +127,11 @@ void RenderSAXHandler::drawLine(RECT r, fopif::lineStyle_t style, const int widt
 			/* some vector arithmetics */
 			const int dx = r.left - r.right;
 			const int dy = r.top - r.bottom;
+			if (dx + dy == 0) {
+				SelectObject(renderDC, oldPen);
+				DeleteObject(pen);
+				return;
+			}
 
 			const double length = sqrt(dx*dx*1.0 + dy*dy*1.0);
 
