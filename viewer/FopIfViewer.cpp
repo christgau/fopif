@@ -18,6 +18,7 @@
 #include <exception>
 #include <filesystem>
 #include <format>
+#include <memory>
 #include <mutex>
 #include <vector>
 
@@ -25,6 +26,7 @@
 #include "FopIfRenderer.h"
 
 constexpr size_t MAX_LOADSTRING = 100;
+constexpr UINT WM_APP_PRINT_FINISHED = WM_APP + 1;
 
 /* global variables */
 HINSTANCE hInst;
@@ -129,6 +131,7 @@ int APIENTRY wWinMain(_In_ HINSTANCE hInstance,
 		CoUninitialize();
 		return 1;
 	}
+
 	g_state.hMainWnd = CreateWindowW(szWindowClass, g_state.appTitle, WS_OVERLAPPEDWINDOW | WS_VSCROLL | WS_HSCROLL,
 		CW_USEDEFAULT, 0, CW_USEDEFAULT, 0, nullptr, nullptr, hInstance, nullptr);
 	if (!g_state.hMainWnd) {
@@ -317,29 +320,33 @@ static void PostProcessZoomChange(HWND hWnd)
 
 static void PrintDocument(HWND hWnd)
 {
-	// pd is freed in PrintThreadFunction
-	LPPRINTDLG pd = new PRINTDLG;
-	if (pd == nullptr) {
-		throw std::runtime_error("Could not allocate memory for PRINTDLG");
+	if (g_state.printThread != INVALID_HANDLE_VALUE) {
+		MessageBox(hWnd, _T("A print job is already in progress."), _T("Print"), MB_OK | MB_ICONWARNING);
+		return;
 	}
-	ZeroMemory(pd, sizeof(*pd));
+
+	auto pd = std::make_unique<PRINTDLG>();
+	ZeroMemory(pd.get(), sizeof(*pd));
 	pd->lStructSize = sizeof(*pd);
 	pd->Flags = PD_RETURNDC | PD_HIDEPRINTTOFILE | PD_NOSELECTION;
 	pd->nMinPage = pd->nFromPage = 1;
 	pd->nMaxPage = pd->nToPage = static_cast<WORD>(g_state.renderer->getPageCount());
 
-	if (g_state.printThread == INVALID_HANDLE_VALUE) {
-		if (PrintDlg(pd)) {
-			// Use Win32 function here, C++ threading results in abort during StartDoc
-			if (!(g_state.printThread = CreateThread(NULL, 0,
-				(LPTHREAD_START_ROUTINE)PrintThreadFunction,
-				(LPVOID)pd,
-				0, NULL))) {
-				throw std::runtime_error("Could not create print thread");
-			}
+	if (PrintDlg(pd.get())) {
+		// Use Win32 function here, C++ threading results in abort during StartDoc
+		LPPRINTDLG printDialog = pd.release();
+		const HANDLE printThread = CreateThread(NULL, 0,
+			(LPTHREAD_START_ROUTINE)PrintThreadFunction,
+			printDialog,
+			0, NULL);
+
+		if (printThread == nullptr) {
+			pd.reset(printDialog);
+			DeleteDC(pd->hDC);
+			throw std::runtime_error("Could not create print thread");
 		}
-	} else {
-		MessageBox(hWnd, _T("A print job is already in progress."), _T("Print"), MB_OK | MB_ICONWARNING);
+
+		g_state.printThread = printThread;
 	}
 }
 
@@ -775,10 +782,18 @@ LRESULT CALLBACK WndProc(HWND hWnd, UINT message, WPARAM wParam, LPARAM lParam)
 		GetClientRect(hWnd, &g_state.clientRect);
 		UpdateScrollbarInfos();
 		return 0;
+	case WM_APP_PRINT_FINISHED:
+		if (g_state.printThread != INVALID_HANDLE_VALUE) {
+			CloseHandle(g_state.printThread);
+			g_state.printThread = INVALID_HANDLE_VALUE;
+		}
+		if (wParam != EXIT_SUCCESS)
+			MessageBox(hWnd, _T("The print job failed."), _T("Print"), MB_OK | MB_ICONERROR);
+		break;
 	case WM_DESTROY:
-		// This is prone to toctou, but waiting for invalid handle might not be deadly.
 		if (g_state.printThread != INVALID_HANDLE_VALUE) {
 			WaitForSingleObject(g_state.printThread, INFINITE);
+			CloseHandle(g_state.printThread);
 			g_state.printThread = INVALID_HANDLE_VALUE;
 		}
 		PostQuitMessage(0);
@@ -791,29 +806,46 @@ LRESULT CALLBACK WndProc(HWND hWnd, UINT message, WPARAM wParam, LPARAM lParam)
 
 static DWORD WINAPI PrintThreadFunction(LPPRINTDLG pd)
 {
+	std::unique_ptr<PRINTDLG> pdOwner(pd);
 	HDC hdcPrinter = pd->hDC;
-	const std::filesystem::path filename(g_state.fileName.filename());
-	DOCINFO di{
-		.cbSize = sizeof(DOCINFO),
-		.lpszDocName = filename.c_str(),
-		.lpszOutput = nullptr,
-		.lpszDatatype = nullptr,
-		.fwType = 0
-	};
+	DWORD result = EXIT_FAILURE;
+	bool documentStarted = false;
 
-	StartDoc(hdcPrinter, &di);
-	{
-		std::lock_guard<std::mutex> lock(g_state.rendererMutex);
-		g_state.renderer->renderToDC(hdcPrinter, std::make_pair(pd->nFromPage - 1, pd->nToPage - 1));
+	try {
+		const std::filesystem::path filename(g_state.fileName.filename());
+		DOCINFO di{
+			.cbSize = sizeof(DOCINFO),
+			.lpszDocName = filename.c_str(),
+			.lpszOutput = nullptr,
+			.lpszDatatype = nullptr,
+			.fwType = 0
+		};
+
+		if (StartDoc(hdcPrinter, &di) <= 0) {
+			throw std::runtime_error("Could not start printer document.");
+		}
+
+		documentStarted = true;
+		{
+			std::lock_guard<std::mutex> lock(g_state.rendererMutex);
+			g_state.renderer->renderToDC(hdcPrinter, std::make_pair(pd->nFromPage - 1, pd->nToPage - 1));
+		}
+		if (EndDoc(hdcPrinter) <= 0) {
+			throw std::runtime_error("Could not finish printer document.");
+		}
+
+		documentStarted = false;
+		result = EXIT_SUCCESS;
+	} catch (...) {
+		if (documentStarted)
+			AbortDoc(hdcPrinter);
 	}
-	EndDoc(hdcPrinter);
-	DeleteDC(hdcPrinter);
 
-	delete pd;
+	if (hdcPrinter != nullptr && !DeleteDC(hdcPrinter))
+		result = EXIT_FAILURE;
 
-	CloseHandle(g_state.printThread);
-	g_state.printThread = INVALID_HANDLE_VALUE;
-	return EXIT_SUCCESS;
+	PostMessage(g_state.hMainWnd, WM_APP_PRINT_FINISHED, result, 0);
+	return result;
 }
 
 INT_PTR CALLBACK AboutDlgMain(HWND hDlg, UINT message, WPARAM wParam, LPARAM lParam)
