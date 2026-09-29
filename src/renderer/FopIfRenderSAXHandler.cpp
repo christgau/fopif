@@ -47,6 +47,22 @@ RenderSAXHandler::RenderSAXHandler(void):
 
 RenderSAXHandler::~RenderSAXHandler(void)
 {
+	releaseFont();
+}
+
+void RenderSAXHandler::releaseFont() noexcept
+{
+	if (currentFont != nullptr)
+	{
+		if (renderDC != nullptr) {
+			const HGDIOBJ oldFont = SelectObject(renderDC, GetStockObject(SYSTEM_FONT));
+			if (oldFont == nullptr || oldFont == HGDI_ERROR)
+				return;
+		}
+
+		DeleteObject(currentFont);
+		currentFont = nullptr;
+	}
 }
 
 void RenderSAXHandler::addCharsToTextBuffer(std::wstring s)

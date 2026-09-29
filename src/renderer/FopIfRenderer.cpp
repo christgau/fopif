@@ -211,6 +211,7 @@ namespace fopif
 		this->renderHandler->setDC(dstDC);
 		this->renderHandler->setRenderPageRange(pageRange);
 		const HRESULT hr = this->parser->parse(this->input);
+		this->renderHandler->releaseFont();
 		if (FAILED(hr))
 			throw std::runtime_error("Could not render FOP IF document.");
 	}

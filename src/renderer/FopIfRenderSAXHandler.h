@@ -19,6 +19,7 @@ public:
 
 	/* set the DC where a page should be rendered into */
     void setDC(HDC DC) noexcept { renderDC = DC; };
+	void releaseFont() noexcept;
 
 	/* set the number of the page that is going to be rendered */
 	void setRenderPageRange(const std::pair<size_t, size_t> range) noexcept
