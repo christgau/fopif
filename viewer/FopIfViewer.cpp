@@ -15,6 +15,7 @@
 #include <algorithm>
 #include <array>
 #include <cassert>
+#include <exception>
 #include <filesystem>
 #include <format>
 #include <mutex>
@@ -122,10 +123,18 @@ int APIENTRY wWinMain(_In_ HINSTANCE hInstance,
 		return 1;
 	}
 
-	g_state.renderer = new fopif::Renderer();
+	try {
+		g_state.renderer = new fopif::Renderer();
+	} catch (const std::exception&) {
+		CoUninitialize();
+		return 1;
+	}
 	g_state.hMainWnd = CreateWindowW(szWindowClass, g_state.appTitle, WS_OVERLAPPEDWINDOW | WS_VSCROLL | WS_HSCROLL,
 		CW_USEDEFAULT, 0, CW_USEDEFAULT, 0, nullptr, nullptr, hInstance, nullptr);
 	if (!g_state.hMainWnd) {
+		delete g_state.renderer;
+		g_state.renderer = nullptr;
+		CoUninitialize();
 		return FALSE;
 	}
 
