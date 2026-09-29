@@ -17,6 +17,7 @@ namespace fopif {
 
 RenderSAXHandler::RenderSAXHandler(void):
 	renderDC(0),
+	refCount(1),
 	textBuffer(_T("")),
 	textProcessing(false),
 	currentPage(0),

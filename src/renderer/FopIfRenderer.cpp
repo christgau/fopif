@@ -1,6 +1,7 @@
 #include "StdAfx.h"
 #include "FopIfRenderer.h"
 
+#include <memory>
 #include <stdexcept>
 
 namespace fopif
@@ -28,9 +29,18 @@ namespace fopif
 			return E_FAIL;
 		}
 
-		long STDMETHODCALLTYPE QueryInterface(const struct _GUID&, void**) noexcept
+		HRESULT STDMETHODCALLTYPE QueryInterface(REFIID riid, void** ppvObject) noexcept
 		{
-			return 0;
+			if (ppvObject == nullptr)
+				return E_POINTER;
+
+			*ppvObject = nullptr;
+			if (riid != IID_IUnknown && riid != __uuidof(ISAXErrorHandler))
+				return E_NOINTERFACE;
+
+			*ppvObject = static_cast<ISAXErrorHandler*>(this);
+			AddRef();
+			return S_OK;
 		}
 
 		unsigned long STDMETHODCALLTYPE AddRef() noexcept
@@ -40,7 +50,10 @@ namespace fopif
 
 		unsigned long STDMETHODCALLTYPE Release() noexcept
 		{
-			return InterlockedDecrement(&refCount);
+			const ULONG remaining = static_cast<ULONG>(InterlockedDecrement(&refCount));
+			if (remaining == 0)
+				delete this;
+			return remaining;
 		}
 
 	protected:
@@ -60,7 +73,7 @@ namespace fopif
 			throw std::runtime_error(std::string(errorMsg.begin(), errorMsg.end()));
 		};
 	private:
-		long refCount = 0;
+		volatile LONG refCount = 1;
 	};
 }
 
@@ -77,7 +90,9 @@ namespace fopif
 			throw std::runtime_error(std::format("cannot create ISAXXMLReader instance ({:x})", hr));
 		}
 
-		this->parser->putErrorHandler(new fopif::SAXErrorHandler());
+		auto* errorHandler = new fopif::SAXErrorHandler();
+		this->parser->putErrorHandler(errorHandler);
+		errorHandler->Release();
 		this->renderHandler = new fopif::RenderSAXHandler();
 	}
 
@@ -85,7 +100,9 @@ namespace fopif
 	{
 		if (this->parser) this->parser->Release();
 
-		delete this->renderHandler;
+		if (this->renderHandler != nullptr) {
+			this->renderHandler->Release();
+		}
 
 		freeInputBuffer();
 	}
@@ -141,14 +158,17 @@ namespace fopif
 		input.parray = xmlData;
 
 		/* get page infos by fast scanning for page start elements */
-		PageInfoSAXHandler page_info_handler;
-		/* not sure why AddRef is really required here, but without we get exceptions */
+		const auto releasePageInfoHandler = [](PageInfoSAXHandler* handler) {
+		if (handler != nullptr)
+			handler->Release();
+		};
+		std::unique_ptr<PageInfoSAXHandler, decltype(releasePageInfoHandler)> page_info_handler(
+			new PageInfoSAXHandler(), releasePageInfoHandler);
 		page_infos.clear();
-		page_info_handler.AddRef();
-		page_info_handler.setPageInfos(&page_infos);
+		page_info_handler->setPageInfos(&page_infos);
 
-		this->parser->putFeature(L"http://xml.org/sax/features/exhaustive-errors", VARIANT_TRUE);
-		this->parser->putContentHandler(&page_info_handler);
+       this->parser->putFeature(L"http://xml.org/sax/features/exhaustive-errors", VARIANT_TRUE);
+		this->parser->putContentHandler(page_info_handler.get());
 		this->parser->parse(this->input);
 
 		/* create render handler */

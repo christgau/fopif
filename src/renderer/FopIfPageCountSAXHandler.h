@@ -13,24 +13,23 @@ namespace fopif
 class PageInfoSAXHandler : public ISAXContentHandler
 {
 public:
+    PageInfoSAXHandler() noexcept : page_infos(nullptr), mRefCount(1) {}
+
 	// IUnknown methods
     HRESULT STDMETHODCALLTYPE QueryInterface(REFIID riid, _COM_Outptr_ void __RPC_FAR *__RPC_FAR *ppvObject)
     {
-        IUnknown* unk = NULL;
-
         if (ppvObject == NULL)
             return E_POINTER;
 
+        *ppvObject = nullptr;
         if (riid == IID_IUnknown)
-            unk = static_cast<IUnknown*>(this);
+            *ppvObject = static_cast<IUnknown*>(this);
         else if (riid == __uuidof(ISAXContentHandler))
-            unk = static_cast<ISAXContentHandler*>(this);
+            *ppvObject = static_cast<ISAXContentHandler*>(this);
         else
             return E_NOINTERFACE;
 
-        unk->AddRef();
-        *ppvObject = unk;
-
+        AddRef();
         return S_OK;
 	}
 

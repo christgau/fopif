@@ -84,19 +84,33 @@ public:
 	/* set base path for relative images */
 	void setImageBasePath(std::filesystem::path basepath);
 
-	long __stdcall QueryInterface(const struct _GUID& riid, void** ppvObject)
+	HRESULT STDMETHODCALLTYPE QueryInterface(REFIID riid, void** ppvObject) noexcept
 	{
-		return 0;
+		if (ppvObject == nullptr)
+			return E_POINTER;
+
+		*ppvObject = nullptr;
+		if (riid != IID_IUnknown && riid != __uuidof(ISAXContentHandler))
+			return E_NOINTERFACE;
+
+		*ppvObject = static_cast<ISAXContentHandler*>(this);
+		AddRef();
+
+		return S_OK;
 	}
 
-	unsigned long __stdcall AddRef()
+	ULONG STDMETHODCALLTYPE AddRef() noexcept
 	{
-		return 0;
+		return static_cast<ULONG>(InterlockedIncrement(&refCount));
 	}
 
-	unsigned long __stdcall Release()
+	ULONG STDMETHODCALLTYPE Release() noexcept
 	{
-		return 0;
+		const ULONG remaining = static_cast<ULONG>(InterlockedDecrement(&refCount));
+		if (remaining == 0)
+			delete this;
+
+		return remaining;
 	}
 
 protected:
@@ -152,6 +166,7 @@ protected:
 private:
 	/* the DC to draw the page in */
 	HDC renderDC;
+	volatile LONG refCount;
 
 	/* the number of the page that should be rendered */
 	std::pair<size_t, size_t> renderPageRange;
