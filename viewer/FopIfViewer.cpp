@@ -223,9 +223,12 @@ static void UpdateVisualPagePixelSize()
 	}
 
 	const HDC dc = GetDC(g_state.hMainWnd);
+	if (dc == nullptr)
+		return;
 
 	SetMapMode(dc, MM_HIMETRIC);
 	LPtoDP(dc, &g_state.unscaledPagePixelSize, 1);
+	ReleaseDC(g_state.hMainWnd, dc);
 
 	g_state.unscaledPagePixelSize.x = std::abs(g_state.unscaledPagePixelSize.x);
 	g_state.unscaledPagePixelSize.y = std::abs(g_state.unscaledPagePixelSize.y);
