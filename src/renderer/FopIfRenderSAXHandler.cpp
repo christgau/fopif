@@ -59,12 +59,17 @@ void RenderSAXHandler::addCharsToTextBuffer(std::wstring s)
 
 HRESULT STDMETHODCALLTYPE RenderSAXHandler::characters(const wchar_t __RPC_FAR* pwchChars, int cchChars)
 {
-	if (!textProcessing)
-		return S_OK;
+	try {
+		if (!textProcessing)
+			return S_OK;
 
-	std::wstring chars(pwchChars, cchChars);
-	addCharsToTextBuffer(chars);
-	return S_OK;
+	    std::wstring chars(pwchChars, cchChars);
+		addCharsToTextBuffer(chars);
+
+		return S_OK;
+	} catch (...) {
+		return E_FAIL;
+	}
 }
 
 void RenderSAXHandler::drawBorderRectLine(RECT r, fopif::borderProps_t props) noexcept
@@ -108,7 +113,7 @@ void RenderSAXHandler::drawLine(RECT r, fopif::lineStyle_t style, const int widt
 
 	/* create pen and perform draw operations */
 	const LOGBRUSH brush = { BS_SOLID, penSpec.lopnColor, 0 };
-	const HPEN pen = ExtCreatePen(PS_GEOMETRIC | penSpec.lopnStyle | PS_ENDCAP_FLAT, 
+	const HPEN pen = ExtCreatePen(PS_GEOMETRIC | penSpec.lopnStyle | PS_ENDCAP_FLAT,
 		penSpec.lopnWidth.x, &brush, 0, NULL);
 
 	if (pen != NULL) {
@@ -118,13 +123,13 @@ void RenderSAXHandler::drawLine(RECT r, fopif::lineStyle_t style, const int widt
 			MoveToEx(renderDC, r.left, r.top, NULL);
 			LineTo(renderDC, r.right, r.bottom);
 		} else if (style == fopif::LT_DOUBLE) {
-			
+
 			/* some vector arithmetics */
 			const int dx = r.left - r.right;
 			const int dy = r.top - r.bottom;
 
 			const double length = sqrt(dx*dx*1.0 + dy*dy*1.0);
-			
+
 			/* get offsets that are perpendicular to line orientation */
 			const int offsetX = static_cast<int>(((dy * 1.0 / length) * penSpec.lopnWidth.x));
 			const int offsetY = static_cast<int>(((dx * 1.0 / length) * penSpec.lopnWidth.x));
@@ -152,27 +157,31 @@ HRESULT STDMETHODCALLTYPE RenderSAXHandler::endElement(
 	const wchar_t __RPC_FAR* pwchLocalName, int cchLocalName,
 	const wchar_t __RPC_FAR* pwchRawName, int cchRawName)
 {
-	if (wcsncmp(pwchNamespaceUri, FOP_IF_NAMESPACE_URI.data(), cchNamespaceUri) == 0)
-	{
-		/* process these element ends only when processing a page */
-		if (hasToRenderCurrentPage())  
+	try {
+		if (wcsncmp(pwchNamespaceUri, FOP_IF_NAMESPACE_URI.data(), cchNamespaceUri) == 0)
 		{
-			if (wcsncmp(pwchLocalName, FOP_IF_ELEMENT_TEXT.data(), cchLocalName) == 0)
-				processTextEnd();
-			else if (wcsncmp(pwchLocalName, FOP_IF_ELEMENT_VIEWPORT.data(), cchLocalName) == 0)
-				processViewportEnd();
-			else if (wcsncmp(pwchLocalName, FOP_IF_ELEMENT_GROUP.data(), cchLocalName) == 0)
-				processViewportEnd();
-			else if (wcsncmp(pwchLocalName, FOP_IF_ELEMENT_CLIP_RECT.data(), cchLocalName) == 0)
-				processClipRectEnd();
+			/* process these element ends only when processing a page */
+			if (hasToRenderCurrentPage())
+			{
+				if (wcsncmp(pwchLocalName, FOP_IF_ELEMENT_TEXT.data(), cchLocalName) == 0)
+					processTextEnd();
+				else if (wcsncmp(pwchLocalName, FOP_IF_ELEMENT_VIEWPORT.data(), cchLocalName) == 0)
+					processViewportEnd();
+				else if (wcsncmp(pwchLocalName, FOP_IF_ELEMENT_GROUP.data(), cchLocalName) == 0)
+					processViewportEnd();
+				else if (wcsncmp(pwchLocalName, FOP_IF_ELEMENT_CLIP_RECT.data(), cchLocalName) == 0)
+					processClipRectEnd();
+			}
+
+			/* always process page ends */
+			if (wcsncmp(pwchLocalName, FOP_IF_ELEMENT_PAGE.data(), cchLocalName) == 0)
+				processPageEnd();
 		}
 
-		/* always process page ends */
-		if (wcsncmp(pwchLocalName, FOP_IF_ELEMENT_PAGE.data(), cchLocalName) == 0)
-			processPageEnd();
+		return S_OK;
+	} catch (...) {
+		return E_FAIL;
 	}
-
-	return S_OK;
 }
 
 void RenderSAXHandler::extractDualNumericParams(const std::wstring s, long& p1, long& p2, const bool secondIsOptional)
@@ -297,8 +306,12 @@ bool RenderSAXHandler::hasToRenderCurrentPage() noexcept
 
 HRESULT STDMETHODCALLTYPE RenderSAXHandler::ignorableWhitespace(const wchar_t __RPC_FAR* pwchChars, int cchChars)
 {
-	addCharsToTextBuffer(std::wstring(pwchChars, cchChars));
-	return S_OK;
+	try {
+		addCharsToTextBuffer(std::wstring(pwchChars, cchChars));
+		return S_OK;
+	} catch (...) {
+		return E_FAIL;
+	}
 }
 
 void RenderSAXHandler::processBorderRectStart(ISAXAttributes *attrs)
@@ -336,7 +349,7 @@ void RenderSAXHandler::processBorderRectStart(ISAXAttributes *attrs)
 		props.part = fopif::BP_AFTER;
 		drawBorderRectLine(r, props);
 	}
-	
+
 	if (SUCCEEDED(attrs->getValueFromName(
 		nullptr, 0,
 		FOP_BORDER_RECT_BEFORE.data(), (int)FOP_BORDER_RECT_BEFORE.size(),
@@ -556,7 +569,7 @@ void RenderSAXHandler::processPageStart(ISAXAttributes *attrs)
 
 void RenderSAXHandler::processTextEnd()
 {
-	if (textProcessing) 
+	if (textProcessing)
 	{
 		/* use fast textout if possible */
 		if (textWordSpacing == NO_WORD_SPACING && textLetterSpacing == NO_LETTER_SPACING)
@@ -569,7 +582,7 @@ void RenderSAXHandler::processTextEnd()
 			SIZE textSize;
 
 			/* "non-trivial" output method. code insprired by IFRenderer.java */
-			for (const wchar_t &letter: this->textBuffer) 
+			for (const wchar_t &letter: this->textBuffer)
 			{
 				std::wstring s(1, letter);
 				TextOut(renderDC, ROUND(x), textPos.y, s.data(), 1);
@@ -579,9 +592,9 @@ void RenderSAXHandler::processTextEnd()
 				x += textSize.cx + textLetterSpacing;
 
 				/* word spacing */
-				if (letter == CHAR_SPACE || letter == CHAR_NBSPACE) 
+				if (letter == CHAR_SPACE || letter == CHAR_NBSPACE)
 					x += textWordSpacing;
-				
+
 				/* TODO: add support for dx-Array */
 			}
 		}
@@ -707,7 +720,7 @@ void RenderSAXHandler::restoreCliprect(const RECT rect)
 		SelectClipRgn(renderDC, NULL);
 	else {
 		HRGN rgn = CreateRectRgnIndirect(&rect);
-		if (rgn != NULL) 
+		if (rgn != NULL)
 		{
 			SelectClipRgn(renderDC, rgn);
 			DeleteObject(rgn);
@@ -717,7 +730,7 @@ void RenderSAXHandler::restoreCliprect(const RECT rect)
 }
 
 void RenderSAXHandler::setImageBasePath(std::filesystem::path basepath)
-{	
+{
 	imgBasePath = basepath.make_preferred();
 }
 
@@ -731,12 +744,12 @@ void RenderSAXHandler::setCliprect(RECT rect, viewChange_t* viewPortChange)
 
 	/* convert logical coordinates of the rect  */
 	POINT a;
-	a.x = rect.left; a.y = rect.top; LPtoDP(renderDC, &a, 1); rect.left = a.x; rect.top = a.y;	
-	a.x = rect.right; a.y = rect.bottom; LPtoDP(renderDC, &a, 1); rect.right = a.x; rect.bottom = a.y;	
+	a.x = rect.left; a.y = rect.top; LPtoDP(renderDC, &a, 1); rect.left = a.x; rect.top = a.y;
+	a.x = rect.right; a.y = rect.bottom; LPtoDP(renderDC, &a, 1); rect.right = a.x; rect.bottom = a.y;
 
 	/* select the new clipping rect/region */
 	HRGN rgn = CreateRectRgnIndirect(&rect);
-	if (rgn != NULL) 
+	if (rgn != NULL)
 	{
 		//HBRUSH red = CreateSolidBrush(RGB(255, 0, 0));
 		SelectClipRgn(renderDC, rgn);
@@ -768,39 +781,43 @@ HRESULT STDMETHODCALLTYPE RenderSAXHandler::startElement(
 	const wchar_t __RPC_FAR* pwchRawName, int cchRawName,
 	ISAXAttributes __RPC_FAR* pAttributes)
 {
-	if (wcsncmp(pwchNamespaceUri, FOP_IF_NAMESPACE_URI.data(), cchNamespaceUri) == 0)
-	{
-		/* always process page starts and font setups */
-		if (wcsncmp(pwchLocalName, FOP_IF_ELEMENT_PAGE.data(), cchLocalName) == 0)
-			processPageStart(pAttributes);
-		else if (wcsncmp(pwchLocalName, FOP_IF_ELEMENT_FONT.data(), cchLocalName) == 0)
-			processFontStart(pAttributes);
-
-		/* process other nodes only when processing a current page (or all pages) */
-		if (hasToRenderCurrentPage())
+	try {
+		if (wcsncmp(pwchNamespaceUri, FOP_IF_NAMESPACE_URI.data(), cchNamespaceUri) == 0)
 		{
-			if (wcsncmp(pwchLocalName, FOP_IF_ELEMENT_CONTENT.data(), cchLocalName) == 0)
-				processContentStart();
-			else if (wcsncmp(pwchLocalName, FOP_IF_ELEMENT_TEXT.data(), cchLocalName) == 0)
-				processTextStart(pAttributes);
-			else if (wcsncmp(pwchLocalName, FOP_IF_ELEMENT_LINE.data(), cchLocalName) == 0)
-				processLineStart(pAttributes);
-			else if (wcsncmp(pwchLocalName, FOP_IF_ELEMENT_RECT.data(), cchLocalName) == 0)
-				processRectStart(pAttributes);
-			else if (wcsncmp(pwchLocalName, FOP_IF_ELEMENT_VIEWPORT.data(), cchLocalName) == 0)
-				processViewportStart(pAttributes);
-			else if (wcsncmp(pwchLocalName, FOP_IF_ELEMENT_BORDER_RECT.data(), cchLocalName) == 0)
-				processBorderRectStart(pAttributes);
-			else if (wcsncmp(pwchLocalName, FOP_IF_ELEMENT_IMAGE.data(), cchLocalName) == 0)
-				processImageStart(pAttributes);
-			else if (wcsncmp(pwchLocalName, FOP_IF_ELEMENT_CLIP_RECT.data(), cchLocalName) == 0)
-				processClipRectStart(pAttributes);
-			else if (wcsncmp(pwchLocalName, FOP_IF_ELEMENT_GROUP.data(), cchLocalName) == 0)
-				processViewportStart(pAttributes);
-		}
-	}
+			/* always process page starts and font setups */
+			if (wcsncmp(pwchLocalName, FOP_IF_ELEMENT_PAGE.data(), cchLocalName) == 0)
+				processPageStart(pAttributes);
+			else if (wcsncmp(pwchLocalName, FOP_IF_ELEMENT_FONT.data(), cchLocalName) == 0)
+				processFontStart(pAttributes);
 
-	return S_OK;
+			/* process other nodes only when processing a current page (or all pages) */
+			if (hasToRenderCurrentPage())
+			{
+				if (wcsncmp(pwchLocalName, FOP_IF_ELEMENT_CONTENT.data(), cchLocalName) == 0)
+					processContentStart();
+				else if (wcsncmp(pwchLocalName, FOP_IF_ELEMENT_TEXT.data(), cchLocalName) == 0)
+					processTextStart(pAttributes);
+				else if (wcsncmp(pwchLocalName, FOP_IF_ELEMENT_LINE.data(), cchLocalName) == 0)
+					processLineStart(pAttributes);
+				else if (wcsncmp(pwchLocalName, FOP_IF_ELEMENT_RECT.data(), cchLocalName) == 0)
+					processRectStart(pAttributes);
+				else if (wcsncmp(pwchLocalName, FOP_IF_ELEMENT_VIEWPORT.data(), cchLocalName) == 0)
+					processViewportStart(pAttributes);
+				else if (wcsncmp(pwchLocalName, FOP_IF_ELEMENT_BORDER_RECT.data(), cchLocalName) == 0)
+					processBorderRectStart(pAttributes);
+				else if (wcsncmp(pwchLocalName, FOP_IF_ELEMENT_IMAGE.data(), cchLocalName) == 0)
+					processImageStart(pAttributes);
+				else if (wcsncmp(pwchLocalName, FOP_IF_ELEMENT_CLIP_RECT.data(), cchLocalName) == 0)
+					processClipRectStart(pAttributes);
+				else if (wcsncmp(pwchLocalName, FOP_IF_ELEMENT_GROUP.data(), cchLocalName) == 0)
+					processViewportStart(pAttributes);
+			}
+		}
+
+		return S_OK;
+	} catch (...) {
+		return E_FAIL;
+	}
 }
 
 long RenderSAXHandler::getIntAttributeValue(ISAXAttributes* attrs, const std::wstring attrName)

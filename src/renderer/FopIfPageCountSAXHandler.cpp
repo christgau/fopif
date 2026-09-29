@@ -20,69 +20,73 @@ HRESULT PageInfoSAXHandler::startElement(
 	const wchar_t __RPC_FAR* pwchRawName, int cchRawName,
 	ISAXAttributes __RPC_FAR* pAttributes)
 {
-	const std::wstring_view namespaceUri(pwchNamespaceUri, cchNamespaceUri);
-	const std::wstring_view name(pwchLocalName, cchLocalName);
+	try {
+		const std::wstring_view namespaceUri(pwchNamespaceUri, cchNamespaceUri);
+		const std::wstring_view name(pwchLocalName, cchLocalName);
 
-	if (namespaceUri == FOP_IF_NAMESPACE_URI) {
-		if (name == FOP_IF_ELEMENT_PAGE) {
-			fopif::PageInfo page_info;
+		if (namespaceUri == FOP_IF_NAMESPACE_URI) {
+			if (name == FOP_IF_ELEMENT_PAGE) {
+				fopif::PageInfo page_info;
 
-#if 0
-			// Debug: list all attributes
-			int n;
-			HRESULT hr = pAttributes->getLength(&n);
-			if (FAILED(hr)) {
-				throw std::runtime_error("could not get attribute length");
-			}
-			for (int i = 0; i < n; i++) {
-				const wchar_t* uri;
-				int uriLen;
-				const wchar_t* localName;
-				int localNameLen;
-				const wchar_t* qName;
-				int qNameLen;
-				hr = pAttributes->getName(i, &uri, &uriLen, &localName, &localNameLen, &qName, &qNameLen);
+	#if 0
+				// Debug: list all attributes
+				int n;
+				HRESULT hr = pAttributes->getLength(&n);
 				if (FAILED(hr)) {
-					throw std::runtime_error("could not get attribute name");
+					throw std::runtime_error("could not get attribute length");
+				}
+				for (int i = 0; i < n; i++) {
+					const wchar_t* uri;
+					int uriLen;
+					const wchar_t* localName;
+					int localNameLen;
+					const wchar_t* qName;
+					int qNameLen;
+					hr = pAttributes->getName(i, &uri, &uriLen, &localName, &localNameLen, &qName, &qNameLen);
+					if (FAILED(hr)) {
+						throw std::runtime_error("could not get attribute name");
+					}
+
+					OutputDebugStringW(std::wstring(L"Attribute: " + std::wstring(localName, localNameLen) +
+						L" uri: " + std::wstring(uri, uriLen) +
+						L" qname: " + std::wstring(qName, qNameLen) +
+						L"\n").c_str());
+				}
+	#endif
+
+				int n_attribues = 0;
+				pAttributes->getLength(&n_attribues);
+
+				for (int i = 0; i < n_attribues; i++) {
+					const wchar_t *name_str, *value_str;
+					int nch_name = 0, nch_value = 0;
+
+					pAttributes->getLocalName(i, &name_str, &nch_name);
+					pAttributes->getValue(i, &value_str, &nch_value);
+
+					std::wstring value(value_str, nch_value);
+
+					if (wcsncmp(name_str, _T("index"), nch_name) == 0) {
+						page_info.index = std::stoi(value);
+					} else if (wcsncmp(name_str, _T("name"), nch_name) == 0) {
+						page_info.name = value;
+					} else if (wcsncmp(name_str, _T("page-master-name"), nch_name) == 0) {
+						page_info.page_master = value;
+					} else if (wcsncmp(name_str, _T("width"), nch_name) == 0) {
+						page_info.width = (uint32_t) millipointToHundredMM(std::stoi(value));
+					} else if (wcsncmp(name_str, _T("height"), nch_name) == 0) {
+						page_info.height = (uint32_t) millipointToHundredMM(std::stoi(value));
+					}
 				}
 
-				OutputDebugStringW(std::wstring(L"Attribute: " + std::wstring(localName, localNameLen) + 
-					L" uri: " + std::wstring(uri, uriLen) +
-					L" qname: " + std::wstring(qName, qNameLen) +
-					L"\n").c_str());
+				page_infos->push_back(page_info);
 			}
-#endif
-
-			int n_attribues = 0;
-			pAttributes->getLength(&n_attribues);
-
-			for (int i = 0; i < n_attribues; i++) {
-				const wchar_t *name_str, *value_str;
-				int nch_name = 0, nch_value = 0;
-
-				pAttributes->getLocalName(i, &name_str, &nch_name);
-				pAttributes->getValue(i, &value_str, &nch_value);
-
-				std::wstring value(value_str, nch_value);
-
-				if (wcsncmp(name_str, _T("index"), nch_name) == 0) {
-					page_info.index = std::stoi(value);
-				} else if (wcsncmp(name_str, _T("name"), nch_name) == 0) {
-					page_info.name = value;
-				} else if (wcsncmp(name_str, _T("page-master-name"), nch_name) == 0) {
-					page_info.page_master = value;
-				} else if (wcsncmp(name_str, _T("width"), nch_name) == 0) {
-					page_info.width = (uint32_t) millipointToHundredMM(std::stoi(value));
-				} else if (wcsncmp(name_str, _T("height"), nch_name) == 0) {
-					page_info.height = (uint32_t) millipointToHundredMM(std::stoi(value));
-				}
-			}
-
-			page_infos->push_back(page_info);
 		}
-	}
 
-	return S_OK;
+		return S_OK;
+	} catch (...) {
+		return E_FAIL;
+	}
 }
 
 } // namespace fopif

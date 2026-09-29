@@ -40,6 +40,7 @@ namespace fopif
 
 			*ppvObject = static_cast<ISAXErrorHandler*>(this);
 			AddRef();
+
 			return S_OK;
 		}
 
@@ -53,6 +54,7 @@ namespace fopif
 			const ULONG remaining = static_cast<ULONG>(InterlockedDecrement(&refCount));
 			if (remaining == 0)
 				delete this;
+
 			return remaining;
 		}
 
@@ -159,20 +161,27 @@ namespace fopif
 
 		/* get page infos by fast scanning for page start elements */
 		const auto releasePageInfoHandler = [](PageInfoSAXHandler* handler) {
-		if (handler != nullptr)
-			handler->Release();
+			if (handler != nullptr)
+				handler->Release();
 		};
 		std::unique_ptr<PageInfoSAXHandler, decltype(releasePageInfoHandler)> page_info_handler(
 			new PageInfoSAXHandler(), releasePageInfoHandler);
 		page_infos.clear();
 		page_info_handler->setPageInfos(&page_infos);
 
-       this->parser->putFeature(L"http://xml.org/sax/features/exhaustive-errors", VARIANT_TRUE);
-		this->parser->putContentHandler(page_info_handler.get());
-		this->parser->parse(this->input);
+		HRESULT parseResult = this->parser->putFeature(
+			L"http://xml.org/sax/features/exhaustive-errors", VARIANT_TRUE);
+		if (SUCCEEDED(parseResult))
+			parseResult = this->parser->putContentHandler(page_info_handler.get());
+		if (SUCCEEDED(parseResult))
+			parseResult = this->parser->parse(this->input);
+		if (FAILED(parseResult))
+			throw std::runtime_error("Could not parse FOP IF document.");
 
 		/* create render handler */
-		this->parser->putContentHandler(this->renderHandler);
+		const HRESULT renderHandlerResult = this->parser->putContentHandler(this->renderHandler);
+		if (FAILED(renderHandlerResult))
+			throw std::runtime_error("Could not set render SAX handler.");
 	}
 
 	void Renderer::setImageBasePath(const std::filesystem::path basepath)
@@ -193,7 +202,9 @@ namespace fopif
 		/* set render target */
 		this->renderHandler->setDC(dstDC);
 		this->renderHandler->setRenderPageRange(pageRange);
-		this->parser->parse(this->input);
+		const HRESULT hr = this->parser->parse(this->input);
+		if (FAILED(hr))
+			throw std::runtime_error("Could not render FOP IF document.");
 	}
 
 	void Renderer::freeInputBuffer() noexcept
