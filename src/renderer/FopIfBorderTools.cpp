@@ -64,7 +64,7 @@ namespace fopif {
 		} else {
 			std::wstring ls = s;
 			std::transform(ls.begin(), ls.end(), ls.begin(),
-				[](auto c) { return std::towlower(c); });
+				[](wchar_t c) { return static_cast<wchar_t>(std::towlower(c)); });
 
 			const auto color = web_colors.find(ls);
 			if (color != web_colors.end()) {
@@ -88,7 +88,8 @@ namespace fopif {
 		};
 
 		std::wstring s = styleStr;
-		std::transform(s.begin(), s.end(), s.begin(), std::tolower);
+		std::transform(s.begin(), s.end(), s.begin(),
+			[](wchar_t c) { return static_cast<wchar_t>(std::towlower(c)); });
 
 		/* remove brackets and whitespace */
 		s.erase(std::remove_if(s.begin(), s.end(), [](auto x) {
