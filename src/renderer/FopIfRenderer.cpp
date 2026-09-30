@@ -169,10 +169,7 @@ namespace fopif
 		page_infos.clear();
 		page_info_handler->setPageInfos(&page_infos);
 
-		HRESULT parseResult = this->parser->putFeature(
-			L"http://xml.org/sax/features/exhaustive-errors", VARIANT_TRUE);
-		if (SUCCEEDED(parseResult))
-			parseResult = this->parser->putContentHandler(page_info_handler.get());
+		HRESULT parseResult = this->parser->putContentHandler(page_info_handler.get());
 		if (SUCCEEDED(parseResult))
 			parseResult = this->parser->parse(this->input);
 		if (FAILED(parseResult))
