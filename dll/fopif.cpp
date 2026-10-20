@@ -1,5 +1,5 @@
 #include "stdafx.h"
-#include "dllmain.h"
+#include "fopif.h"
 
 #include "FopIfCommon.h"
 #include "FopIfRenderer.h"

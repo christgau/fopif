@@ -105,7 +105,7 @@
     <ClCompile Include="..\src\Renderer\FopIfFontfaceMapper.cpp" />
     <ClCompile Include="..\src\Renderer\FopIfImageRenderer.cpp" />
     <ClCompile Include="..\src\Renderer\FopIfPageCountSAXHandler.cpp" />
-    <ClCompile Include="dllmain.cpp" />
+    <ClCompile Include="fopif.cpp" />
     <ClCompile Include="..\src\Renderer\FopIfRenderer.cpp" />
     <ClCompile Include="..\src\Renderer\FopIfRenderSAXHandler.cpp" />
     <ClCompile Include="..\src\stdafx.cpp">
@@ -124,7 +124,7 @@
     <ClInclude Include="..\src\Renderer\FopIfPageCountSAXHandler.h" />
     <ClInclude Include="..\src\Renderer\WebColors.h" />
     <ClInclude Include="..\src\targetver.h" />
-    <ClInclude Include="dllmain.h" />
+    <ClInclude Include="fopif.h" />
     <ClInclude Include="..\src\Renderer\FopIfRenderer.h" />
     <ClInclude Include="..\src\Renderer\FopIfRenderSAXHandler.h" />
     <ClInclude Include="..\src\stdafx.h" />

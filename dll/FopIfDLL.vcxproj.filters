@@ -33,7 +33,7 @@
     <ClCompile Include="..\src\Renderer\FopIfRenderSAXHandler.cpp">
       <Filter>Quelldateien</Filter>
     </ClCompile>
-    <ClCompile Include="dllmain.cpp">
+    <ClCompile Include="fopif.cpp">
       <Filter>Quelldateien</Filter>
     </ClCompile>
     <ClCompile Include="..\src\stdafx.cpp">
@@ -70,7 +70,7 @@
     <ClInclude Include="..\src\Renderer\WebColors.h">
       <Filter>Headerdateien</Filter>
     </ClInclude>
-    <ClInclude Include="dllmain.h">
+    <ClInclude Include="fopif.h">
       <Filter>Headerdateien</Filter>
     </ClInclude>
     <ClInclude Include="..\src\stdafx.h">
